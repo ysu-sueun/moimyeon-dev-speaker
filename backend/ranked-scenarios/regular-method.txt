@@ -1,0 +1,51 @@
+limit 2
+method BOTH
+weekly A 10 20 2026-11-23 8 MONDAY,WEDNESDAY 19:00 21:00
+weekly B 10 20 2026-11-23 8 TUESDAY,THURSDAY 19:00 21:00
+weekly C 10 20 2026-11-23 8 WEDNESDAY,FRIDAY 19:00 21:00
+weekly D 10 20 2026-11-23 8 MONDAY,TUESDAY 19:00 21:00
+weekly E 10 20 2026-11-23 8 THURSDAY,FRIDAY 19:00 21:00
+
+apply a01 A
+apply a02 A
+apply a03 A
+apply a04 A
+apply a05 A
+apply a06 A
+apply a07 A
+apply a08 A
+apply a09 A
+apply a10 D E B A
+apply c01 C
+apply c02 C
+apply c03 C
+apply c04 C
+apply c05 C
+apply c06 C
+apply c07 C
+apply c08 C
+apply c09 D C
+apply c10 D C
+apply b01 B
+apply b02 B
+apply b03 B
+apply b04 B
+apply b05 B
+apply b06 B
+apply b07 B
+apply b08 B
+apply b09 B
+apply b10 B
+apply b11 B
+apply b12 B
+apply b13 B
+apply b14 B
+apply b15 B
+apply b16 B
+apply b17 B
+apply b18 B
+apply b19 B
+apply b20 B
+
+expect LEXICOGRAPHIC opened=A,B a01=A:1 a02=A:1 a03=A:1 a04=A:1 a05=A:1 a06=A:1 a07=A:1 a08=A:1 a09=A:1 a10=A:4 c01=UNPLACED c02=UNPLACED c03=UNPLACED c04=UNPLACED c05=UNPLACED c06=UNPLACED c07=UNPLACED c08=UNPLACED c09=UNPLACED c10=UNPLACED b01=B:1 b02=B:1 b03=B:1 b04=B:1 b05=B:1 b06=B:1 b07=B:1 b08=B:1 b09=B:1 b10=B:1 b11=B:1 b12=B:1 b13=B:1 b14=B:1 b15=B:1 b16=B:1 b17=B:1 b18=B:1 b19=B:1 b20=B:1
+expect POINTS opened=B,C a01=UNPLACED a02=UNPLACED a03=UNPLACED a04=UNPLACED a05=UNPLACED a06=UNPLACED a07=UNPLACED a08=UNPLACED a09=UNPLACED a10=WAITING c01=C:1 c02=C:1 c03=C:1 c04=C:1 c05=C:1 c06=C:1 c07=C:1 c08=C:1 c09=C:2 c10=C:2 b01=B:1 b02=B:1 b03=B:1 b04=B:1 b05=B:1 b06=B:1 b07=B:1 b08=B:1 b09=B:1 b10=B:1 b11=B:1 b12=B:1 b13=B:1 b14=B:1 b15=B:1 b16=B:1 b17=B:1 b18=B:1 b19=B:1 b20=B:1

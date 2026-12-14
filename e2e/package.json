@@ -1,0 +1,20 @@
+{
+  "name": "moimyeon-visual-e2e",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "e2e:init": "node scripts/init-env.mjs",
+    "e2e:up": "node scripts/stack.mjs up",
+    "e2e:down": "node scripts/stack.mjs down",
+    "e2e:status": "node scripts/stack.mjs status",
+    "e2e:reset": "node scripts/stack.mjs reset",
+    "e2e:visual": "node run.mjs",
+    "e2e:list": "node run.mjs --list",
+    "e2e:sql": "node scripts/sql.mjs"
+  },
+  "devDependencies": {
+    "mysql2": "3.11.5",
+    "playwright": "1.55.0"
+  }
+}

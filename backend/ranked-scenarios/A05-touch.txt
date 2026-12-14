@@ -1,0 +1,32 @@
+limit 2
+method BOTH
+weekly A 10 20 2026-11-23 8 MONDAY,WEDNESDAY 19:00 21:00
+weekly B 10 20 2026-11-23 8 TUESDAY,THURSDAY 19:00 21:00
+weekly C 10 20 2026-11-23 8 WEDNESDAY,FRIDAY 21:00 23:00
+weekly D 10 20 2026-11-23 8 MONDAY,TUESDAY 19:00 21:00
+weekly E 10 20 2026-11-23 8 THURSDAY,FRIDAY 19:00 21:00
+
+apply a01 A
+apply a02 A
+apply a03 A
+apply a04 A
+apply a05 A
+apply a06 A
+apply a07 A
+apply a08 A
+apply a09 A
+apply a10 A
+apply a11 A
+apply c01 C
+apply c02 C
+apply c03 C
+apply c04 C
+apply c05 C
+apply c06 C
+apply c07 C
+apply c08 C
+apply c09 C
+apply c10 C
+
+expect LEXICOGRAPHIC opened=A,C a01=A:1 a02=A:1 a03=A:1 a04=A:1 a05=A:1 a06=A:1 a07=A:1 a08=A:1 a09=A:1 a10=A:1 a11=A:1 c01=C:1 c02=C:1 c03=C:1 c04=C:1 c05=C:1 c06=C:1 c07=C:1 c08=C:1 c09=C:1 c10=C:1
+expect POINTS opened=A,C a01=A:1 a02=A:1 a03=A:1 a04=A:1 a05=A:1 a06=A:1 a07=A:1 a08=A:1 a09=A:1 a10=A:1 a11=A:1 c01=C:1 c02=C:1 c03=C:1 c04=C:1 c05=C:1 c06=C:1 c07=C:1 c08=C:1 c09=C:1 c10=C:1

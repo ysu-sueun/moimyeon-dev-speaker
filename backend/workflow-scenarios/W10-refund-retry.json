@@ -1,0 +1,70 @@
+{
+  "name": "W10-refund-retry",
+  "now": "2030-01-01T09:00:00",
+  "closesAt": "2030-01-01T10:00:00",
+  "price": 50000,
+  "maxOpen": 1,
+  "method": "POINTS",
+  "candidates": [
+    {
+      "label": "A",
+      "minimum": 1,
+      "capacity": 2,
+      "sessions": [
+        {
+          "start": "2030-01-10T10:00:00",
+          "end": "2030-01-10T11:00:00"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "checkout",
+      "user": 2,
+      "choices": [
+        "A"
+      ],
+      "auto": [
+        "A"
+      ],
+      "scenario": "REFUND_ERROR"
+    },
+    {
+      "op": "pump"
+    },
+    {
+      "op": "cancel",
+      "user": 2
+    },
+    {
+      "op": "pump"
+    },
+    {
+      "op": "expect",
+      "user": 2,
+      "checkout": "REFUND_PENDING",
+      "payment": "REFUND_PENDING"
+    },
+    {
+      "op": "time",
+      "at": "2030-01-01T09:00:10"
+    },
+    {
+      "op": "pump"
+    },
+    {
+      "op": "time",
+      "at": "2030-01-01T09:00:30"
+    },
+    {
+      "op": "pump"
+    },
+    {
+      "op": "expect",
+      "user": 2,
+      "checkout": "REFUNDED",
+      "payment": "REFUNDED"
+    }
+  ]
+}

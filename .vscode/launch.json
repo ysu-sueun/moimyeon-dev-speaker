@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "모이면 Spring Boot",
+      "request": "launch",
+      "mainClass": "kr.moimyeon.api.MoimyeonApplication",
+      "cwd": "${workspaceFolder}/backend"
+    }
+  ]
+}

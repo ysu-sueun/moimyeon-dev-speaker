@@ -1,0 +1,95 @@
+main.service-main{
+  --workspace-ink:#2d2340;
+  --workspace-muted:#685773;
+  --workspace-surface:#fff;
+  --workspace-tint:#faf7fc;
+  min-height:65vh;
+  width:100%;
+  max-width:none;
+  margin:0;
+  background:var(--workspace-tint);
+  color:var(--workspace-ink);
+  padding:30px 0 54px;
+}
+.service-main>p{width:min(1180px,calc(100% - 48px));margin:0 auto}
+.site-header nav a[aria-current="page"]{color:var(--accent);font-weight:750}
+.service-workspace{width:min(1180px,calc(100% - 48px));margin:0 auto}
+.service-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:22px}
+.service-heading h1{font-size:clamp(30px,4vw,43px);margin-bottom:7px}
+.service-heading p,.service-panel-title span{color:var(--workspace-muted)}
+.service-panel{min-width:0;background:var(--workspace-surface);border:1px solid var(--line);border-radius:12px}
+.service-panel-title{display:flex;align-items:center;gap:8px;padding:14px 16px 7px}
+.service-panel-title h2,.next-request h2{font-size:20px;letter-spacing:-.035em}
+.service-panel-title span{font-size:13px}
+.workspace-filters{display:flex;gap:5px;flex-wrap:wrap;padding:0 14px 11px}
+.workspace-filters button{border-radius:7px;color:var(--workspace-muted);padding:6px 9px;font-size:14px}
+.workspace-filters button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:750}
+.workspace-filters small{margin-left:3px;font-size:12px}
+.workspace-badge{display:inline-block;background:#eee9f1;color:#52425e;padding:2px 7px;border-radius:5px;font-size:13px;font-weight:700;white-space:nowrap}
+.workspace-badge.reply,.workspace-badge.recruiting{background:#eae0f8;color:#573084}
+.workspace-badge.upcoming,.workspace-badge.confirmed{background:#f1eafd;color:#492a72}
+.workspace-link,.host-pager button{display:inline-block;border:1px solid #d9c8e6;background:white;color:#5e367f;border-radius:7px;padding:7px 10px;font-size:14px;font-weight:700;white-space:nowrap}
+.workspace-link:hover,.host-pager button:hover{background:var(--accent-soft)}
+.workspace-link.primary-link{background:var(--accent);color:white;border-color:var(--accent);padding:9px 13px}
+.workspace-link.primary-link:hover{background:#5d3689}
+.workspace-empty{padding:26px 16px;color:var(--workspace-muted)}
+.workspace-empty a{display:inline-block;color:var(--accent);margin-top:6px;text-decoration:underline}
+
+.request-layout{display:grid;align-items:start;gap:16px}
+.request-layout.has-next{grid-template-columns:minmax(0,1fr) 268px}
+.request-timeline{list-style:none;padding:0 14px 8px;margin:0}
+.request-event{display:grid;grid-template-columns:125px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.request-date{border-right:2px solid #e4d5ef;padding:4px 8px 0 2px;color:#5d387c}
+.request-date time,.request-date span{display:block}
+.request-date time{font-weight:750}
+.request-date span{font-size:13px;color:var(--workspace-muted)}
+.request-record{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;min-width:0}
+.request-record img{width:64px;height:68px;object-fit:cover;border-radius:7px}
+.request-record h3{font-size:17px;margin-top:4px;overflow-wrap:anywhere}
+.request-record h3 a:hover,.host-table tbody th a:hover{text-decoration:underline}
+.request-record p,.request-links span{font-size:13px;color:var(--workspace-muted);margin-top:3px}
+.request-links{display:grid;justify-items:end;gap:5px;text-align:right}
+.next-request{overflow:hidden}
+.next-request>img{height:126px;width:100%;object-fit:cover}
+.next-request>div{padding:14px}
+.next-request p{font-size:14px;color:var(--workspace-muted);margin:4px 0 10px}
+.next-request .next-label{color:var(--accent);font-weight:750}
+
+.workspace-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.workspace-metrics>div{padding:11px 13px;border:1px solid var(--line);border-radius:9px;background:var(--workspace-surface)}
+.workspace-metrics dt{color:var(--workspace-muted);font-size:14px}
+.workspace-metrics dd{font-size:24px;margin:3px 0 0;color:var(--accent);font-weight:750}
+.host-list-title{justify-content:space-between;flex-wrap:wrap;padding-bottom:10px}
+.host-list-title input{min-width:0;width:min(220px,100%);border:1px solid #d9c8e6;border-radius:7px;padding:7px 9px;font-size:14px;background:white;color:inherit}
+.host-table-scroll{position:relative;overflow:auto;max-width:100%;padding:0 14px 12px}
+.host-table{width:100%;min-width:570px;border-collapse:collapse;text-align:left}
+.host-table th,.host-table td{padding:11px 9px;border-bottom:1px solid var(--line);font-size:14px}
+.host-table thead{background:var(--workspace-tint);white-space:nowrap}
+.host-table tbody th{font-weight:750}
+.host-table small{display:block;font-size:13px;color:var(--workspace-muted);font-weight:400}
+.host-table td:last-child{text-align:right}
+.host-pager{display:flex;justify-content:flex-end;gap:7px;padding:0 14px 12px}
+.workspace-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+@media(max-width:850px){
+ .request-layout.has-next{grid-template-columns:minmax(0,1fr)}
+ .next-request{grid-row:1;display:grid;grid-template-columns:130px minmax(0,1fr)}
+ .next-request>img{height:100%;min-height:116px}
+}
+@media(max-width:600px){
+ .service-workspace{width:calc(100% - 28px)}
+ .service-main{padding-top:20px}
+ .service-heading{align-items:flex-start}
+ .service-heading p{font-size:14px}
+ .workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .workspace-metrics dd{font-size:20px}
+ .request-event{grid-template-columns:minmax(0,1fr);gap:5px}
+ .request-date{border-right:0;border-left:2px solid #e4d5ef;padding:0 0 0 8px}
+ .request-date time,.request-date span{display:inline}
+ .request-date time{margin-right:7px}
+ .request-record{grid-template-columns:48px minmax(0,1fr);gap:7px}
+ .request-record img{width:48px;height:55px}
+ .request-links{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;text-align:left}
+ .request-links .workspace-link{margin-left:auto}
+ .next-request{grid-template-columns:90px minmax(0,1fr)}
+}

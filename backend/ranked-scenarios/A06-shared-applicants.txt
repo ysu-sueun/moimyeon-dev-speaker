@@ -1,0 +1,21 @@
+limit 2
+method BOTH
+weekly A 10 20 2026-11-23 8 MONDAY,WEDNESDAY 19:00 21:00
+weekly B 10 20 2026-11-23 8 TUESDAY,THURSDAY 19:00 21:00
+weekly C 10 20 2026-11-23 8 WEDNESDAY,FRIDAY 19:00 21:00
+weekly D 10 20 2026-11-23 8 MONDAY,TUESDAY 19:00 21:00
+weekly E 10 20 2026-11-23 8 THURSDAY,FRIDAY 19:00 21:00
+
+apply shared01 A B
+apply shared02 A B
+apply shared03 A B
+apply shared04 A B
+apply shared05 A B
+apply shared06 A B
+apply shared07 A B
+apply shared08 A B
+apply shared09 A B
+apply shared10 A B
+
+expect LEXICOGRAPHIC opened=A shared01=A:1 shared02=A:1 shared03=A:1 shared04=A:1 shared05=A:1 shared06=A:1 shared07=A:1 shared08=A:1 shared09=A:1 shared10=A:1
+expect POINTS opened=A shared01=A:1 shared02=A:1 shared03=A:1 shared04=A:1 shared05=A:1 shared06=A:1 shared07=A:1 shared08=A:1 shared09=A:1 shared10=A:1

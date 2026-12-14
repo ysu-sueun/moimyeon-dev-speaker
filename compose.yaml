@@ -1,0 +1,31 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: moimyeon
+      MYSQL_USER: moimyeon
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Copy .env.example to .env and set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/moimyeon_mysql84.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/02_ranked_mvp.sql:/docker-entrypoint-initdb.d/02-ranked.sql:ro
+      - ./db/04_consent_flow.sql:/docker-entrypoint-initdb.d/04-consent.sql:ro
+      - ./db/05_mock_pg.sql:/docker-entrypoint-initdb.d/05-mock-pg.sql:ro
+      - ./db/06_decision_notes.sql:/docker-entrypoint-initdb.d/06-decision-notes.sql:ro
+
+  mock-pg:
+    build: ./mock-pg
+    environment:
+      MOCK_PG_TOKEN: ${MOIMYEON_MOCK_PG_TOKEN:-local-demo-token}
+    ports:
+      - "127.0.0.1:9091:9091"
+    volumes:
+      - mock_pg_data:/data
+
+volumes:
+  mysql_data:
+  mock_pg_data:

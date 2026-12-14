@@ -1,0 +1,42 @@
+:root { font-family: system-ui, sans-serif; color: #21352b; background: #f6f8f3; }
+* { box-sizing: border-box; }
+header, main, footer { width: min(850px, calc(100% - 32px)); margin: auto; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; flex-wrap: wrap; border-bottom: 1px solid #d8e0d7; }
+nav, .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.brand { font-size: 1.45rem; font-weight: 800; }
+main { min-height: 50vh; padding: 22px 0; }
+footer { padding: 22px 0; border-top: 1px solid #d8e0d7; }
+a { color: #29503a; text-underline-offset: 4px; }
+button, .button { display: inline-block; border: 1px solid #29503a; background: #29503a; color: #fff; border-radius: 7px; padding: 8px 14px; text-decoration: none; cursor: pointer; font: inherit; }
+button:disabled { opacity: .5; cursor: default; }
+form { max-width: 550px; display: grid; gap: 14px; margin-bottom: 18px; }
+label { display: grid; gap: 5px; }
+input, textarea { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #aab9ae; font: inherit; }
+textarea { min-height: 100px; }
+fieldset { border: 1px solid #aab9ae; display: grid; gap: 10px; min-width: 0; }
+.secondary { background: white; color: #29503a; }
+.cards { list-style: none; padding: 0; display: grid; gap: 12px; }
+.cards li { padding: 16px; background: white; border: 1px solid #d8e0d7; border-radius: 8px; }
+[role=alert] { color: #9b2e25; }
+input[type=checkbox] { width: auto; }
+.cards ol li { padding: 4px 0; border: 0; }
+
+.schedule-editor, .editor-schedule-preview { display: grid; gap: .75rem; }
+.schedule-editor p { margin: 0; }
+.schedule-weekdays, .schedule-actions, .time-field { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.schedule-weekdays button { padding-inline: .8rem; }
+.schedule-weekdays button[aria-pressed="true"], .schedule-calendar .scheduled { background: #1d4ed8; color: white; }
+.schedule-times { display: flex; flex-wrap: wrap; gap: .75rem; }
+.time-field select, .time-field input { width: auto; }
+.time-field input { max-width: 5rem; }
+.schedule-expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .2s ease; }
+.schedule-expand.expanded { grid-template-rows: 1fr; }
+.schedule-expand > div { min-height: 0; overflow: hidden; }
+.schedule-calendars { display: flex; gap: .8rem; overflow-x: auto; padding-bottom: .25rem; }
+.schedule-calendars section { flex: 0 0 12rem; }
+.schedule-calendar { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: .15rem; }
+.schedule-calendar span { border-radius: .35rem; padding-block: .15rem; }
+.editor-schedule-preview li { margin-block: .35rem; }
+.editor-schedule-preview li > button { margin-inline-start: .5rem; }
+.schedule-actions { margin-top: .75rem; }
+@media (prefers-reduced-motion: reduce) { .schedule-expand { transition: none; } }

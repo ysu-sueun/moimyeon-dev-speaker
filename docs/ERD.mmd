@@ -1,0 +1,16 @@
+erDiagram
+    users ||--o{ courses : hosts
+    courses ||--o{ course_slots : candidates
+    courses ||--o| ranked_recruitments : policy
+    course_slots ||--o| ranked_candidates : limits
+    ranked_candidates ||--|{ ranked_sessions : sessions
+    users ||--o{ ranked_applications : applies
+    ranked_recruitments ||--o{ ranked_applications : receives
+    course_slots o|--o{ ranked_applications : assigned
+    ranked_applications ||--o{ ranked_preferences : ranks
+    ranked_candidates ||--o{ ranked_preferences : selected
+    ranked_applications ||--o| ranked_payments : mock_prepayment
+    ranked_applications ||--o{ ranked_offers : offers
+    ranked_candidates ||--o{ ranked_offers : target
+    ranked_candidates o|--o{ ranked_offers : source
+    ranked_applications ||--o{ ranked_assignment_events : history
