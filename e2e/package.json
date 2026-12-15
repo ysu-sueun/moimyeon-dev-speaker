@@ -11,7 +11,8 @@
     "e2e:reset": "node scripts/stack.mjs reset",
     "e2e:visual": "node run.mjs",
     "e2e:list": "node run.mjs --list",
-    "e2e:sql": "node scripts/sql.mjs"
+    "e2e:sql": "node scripts/sql.mjs",
+    "e2e:metrics": "node scripts/metrics.mjs"
   },
   "devDependencies": {
     "mysql2": "3.11.5",

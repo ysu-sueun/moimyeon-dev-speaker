@@ -159,9 +159,12 @@ function SlotPicker({ calendar, query, slots, onSlots }: { calendar: PublicCalen
   const day = selected ? days.get(selected) : undefined;
   const starts = day ? startOptions(day.windows) : [];
   const preset = day && query.date === day.date && starts.includes(query.start) ? query.start : starts[0] ?? '';
-  const [start, setStart] = useState(preset);
+  const [pickedStart, setStart] = useState(preset);
+  // 409 뒤 달력을 다시 읽어 가능 시간이 줄면 고른 시각이 목록에서 사라질 수 있다. 그때는 목록의 첫 값으로 본다.
+  const start = starts.includes(pickedStart) ? pickedStart : starts[0] ?? '';
   const ends = start && day ? endOptions(day.windows, start) : [];
-  const [end, setEnd] = useState(query.date === day?.date && ends.includes(query.end) ? query.end : ends[0] ?? '');
+  const [pickedEnd, setEnd] = useState(query.date === day?.date && ends.includes(query.end) ? query.end : ends[0] ?? '');
+  const end = ends.includes(pickedEnd) ? pickedEnd : ends[0] ?? '';
   const [error, setError] = useState('');
   const firstMonth = calendar.days[0]?.date.slice(0, 7) ?? month, lastMonth = calendar.lastVisibleDate.slice(0, 7);
   const { cells } = monthCells(month);

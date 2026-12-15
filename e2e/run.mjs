@@ -13,10 +13,10 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
   const [k, ...v] = a.replace(/^--/, '').split('=');
   return [k, v.length ? v.join('=') : true];
 }));
-// 3b: g2-course, g3-pg, g4-workflow (recruitment, payment, workflow) were removed. Booking scenarios are added in step 8.
-const GROUPS = { AUTH: 'AUTH', G1: 'AUTH' };
+// 3b: g2-course, g3-pg, g4-workflow (recruitment, payment, workflow) were removed. 8a: g2-booking (instructor booking).
+const GROUPS = { AUTH: 'AUTH', G1: 'AUTH', BOOK: 'BOOK', G2: 'BOOK' };
 
-const modules = ['g1-auth'];
+const modules = ['g1-auth', 'g2-booking'];
 const all = [];
 for (const name of modules) {
   const mod = await import(`./scenarios/${name}.mjs`);
