@@ -93,20 +93,13 @@ function Login({ onLogin }: { onLogin: (account: Account) => void }) {
   </>;
 }
 
-function Profile({ account, onChange }: { account: Account; onChange: (a: Account) => void }) {
-  const [saved, setSaved] = useState(false);
+// 4단계: 옛 "강사로 등록"(소개 한 줄) API를 지웠다. 강사 프로필·가능 시간 입력 화면은 7a단계에서 만든다.
+function Profile({ account }: { account: Account }) {
   return <>
     <h1>내 정보</h1>
     <p>{account.name} · {account.email}</p>
     <p>{account.role === 'HOST' ? '강사 · 다른 클래스 수강 가능' : '수강생'}</p>
-    {account.role !== 'ADMIN' && <Form label={account.role === 'HOST' ? '강사 소개 저장' : '강사로 등록'}
-      action={async data => {
-        onChange(await api<Account>('/me/host-profile', { bio: data.get('bio') }));
-        setSaved(true);
-      }}>
-      <label>강사 소개<textarea name="bio" maxLength={500} required defaultValue={account.hostBio ?? ''} /></label>
-    </Form>}
-    {saved && <p role="status">강사 소개를 저장했습니다.</p>}
+    <p role="status">강사 프로필 등록 화면은 준비 중입니다.</p>
   </>;
 }
 
@@ -156,7 +149,7 @@ function App() {
   else if (path === '/') page = <Home />;
   else if (path === '/health') page = <Health />;
   else if (path === '/login') page = account ? <a href="#/profile">내 정보로</a> : <Login onLogin={setAccount} />;
-  else if (path === '/profile' && account) page = <Profile account={account} onChange={setAccount} />;
+  else if (path === '/profile' && account) page = <Profile account={account} />;
   else if (path === '/profile') page = <a href="#/login">로그인이 필요합니다.</a>;
 
   async function logout() {

@@ -14,8 +14,11 @@ export async function account(t, key, label, { host = false, name } = {}) {
   const login = await loginUI(t, actor, email);
   if (login.status() !== 204) throw new Error(`${label} 로그인 실패 HTTP ${login.status()}`);
   if (host) {
-    const profile = await t.http(actor, 'POST', '/me/host-profile', { bio: `${label} 소개 (E2E)` });
-    if (profile.status !== 200) throw new Error(`${label} 강사 등록 실패 HTTP ${profile.status}`);
+    // 4단계: 강사 등록 = 강사 프로필 저장 (PUT /api/me/instructor-profile)
+    const profile = await t.http(actor, 'PUT', '/me/instructor-profile', { intro: `${label} 소개 (E2E)`, fields: ['LEADERSHIP'],
+      mainTopics: 'E2E 강의', careerSummary: 'E2E 경력', baseSido: 'SEOUL', baseSigungu: '중구', regions: [{ sido: 'SEOUL' }],
+      feeType: 'NEGOTIABLE', feeAmount: null, contactPhone: phone(), contactEmail: email });
+    if (profile.status !== 200) throw new Error(`${label} 강사 등록 실패 HTTP ${profile.status} ${JSON.stringify(profile.body)}`);
   }
   actor.email = email;
   return actor;

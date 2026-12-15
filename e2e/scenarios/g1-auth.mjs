@@ -116,12 +116,13 @@ export default [
     async run(t) {
       const user = await t.step('회원 가입·로그인', { expect: 'USER' }, () => account(t, 'user', '회원'));
       const email = t.email('nocsrf');
-      await t.step('CSRF 헤더 없이 가입·로그아웃·호스트 등록 POST', { expect: '모두 403', kind: 'error', actor: user }, async () => {
+      await t.step('CSRF 헤더 없이 가입·로그아웃 POST, 강사 프로필 PUT', { expect: '모두 403', kind: 'error', actor: user }, async () => {
         const req = user.context.request, base = t.config.frontendUrl + '/api';
         const signup = await req.post(base + '/auth/signup', { data: { email, password: t.password, name: 'x', phone: phone() } });
         const logout = await req.post(base + '/auth/logout');
-        const host = await req.post(base + '/me/host-profile', { data: { bio: 'csrf 없이' } });
-        t.api('signup / logout / host-profile', [signup.status(), logout.status(), host.status()], [403, 403, 403]);
+        // 4단계: 옛 /me/host-profile 을 지워 같은 역할의 새 API(강사 프로필 저장)로 바꿨다. 기대값(403)은 그대로.
+        const host = await req.put(base + '/me/instructor-profile', { data: { intro: 'csrf 없이' } });
+        t.api('signup / logout / instructor-profile', [signup.status(), logout.status(), host.status()], [403, 403, 403]);
         t.dbCheck('가입 행 없음', Number(await t.db.value('SELECT COUNT(*) FROM users WHERE email=?', [email])), 0);
         t.dbCheck('역할 변경 없음', (await t.db.userByEmail(user.email)).role, 'USER');
         const page = await open(t, user, '/');

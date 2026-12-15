@@ -65,19 +65,7 @@ class AccountController {
                 .optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    @PostMapping("/me/host-profile")
-    Account hostProfile(Principal principal, @RequestBody HostProfile input) {
-        String bio = required(input.bio(), 500);
-        int changed = jdbc.sql("""
-                UPDATE users SET role = 'HOST', host_bio = :bio
-                WHERE id = :id AND role IN ('USER', 'HOST')
-                """).param("id", userId(principal)).param("bio", bio).update();
-        Account account = me(principal);
-        if (changed == 0 && !"HOST".equals(account.role())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        return account;
-    }
+    // 4단계: 옛 "/me/host-profile"(users.host_bio 만 저장)은 지웠다. 강사 등록은 PUT /api/me/instructor-profile (InstructorController).
 
     static long userId(Principal principal) {
         return Long.parseLong(principal.getName());
@@ -91,6 +79,5 @@ class AccountController {
     }
 
     record Signup(String email, String password, String name, String phone) {}
-    record HostProfile(String bio) {}
     record Account(long id, String name, String email, String role, String hostBio) {}
 }

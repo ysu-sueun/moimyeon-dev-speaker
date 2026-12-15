@@ -22,6 +22,8 @@ class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf").permitAll()
+                // 강사 공개 정보: 프로필(연락처 없음), 가능/불가 달력, 분야·지역 목록 (결정 009)
+                .requestMatchers(HttpMethod.GET, "/api/instructors/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
                 // CMN-03 API 문서. 끄려면 springdoc.api-docs.enabled=false, springdoc.swagger-ui.enabled=false
                 .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()

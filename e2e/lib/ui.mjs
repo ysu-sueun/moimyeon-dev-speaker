@@ -38,11 +38,3 @@ export async function logoutUI(actor) {
   await page.getByRole('button', { name: '로그아웃' }).click();
   return done;
 }
-export async function becomeHostUI(t, actor, bio = 'E2E 테스트 강사입니다.') {
-  const page = await open(t, actor, '/profile');
-  await page.getByLabel('강사 소개').fill(bio);
-  const done = page.waitForResponse(r => r.url().endsWith('/api/me/host-profile'));
-  await page.getByRole('button', { name: '강사로 등록' }).click();
-  await done;
-  await page.getByText('강사 소개를 저장했습니다.').waitFor();
-}
