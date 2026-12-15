@@ -114,9 +114,17 @@ final class InstructorSchedule {
      * 요청한 구간을 받을 수 있는지. 비어 있으면 가능.
      * 비어 있는 경우와 "bookableWindows 중 하나가 구간을 포함"하는 경우는 항상 같다(테스트로 확인).
      */
-    Optional<Reason> check(TimeRange wanted) {
+    Optional<Reason> check(TimeRange wanted) { return check(wanted, true); }
+
+    /**
+     * 수락할 때와 강사 요청함의 "지금 가능" 표시용. 사전 일수는 요청을 만들 때의 규칙이라 보지 않는다(결정 015 A).
+     * 응답 기한이 가장 이른 희망 일정 시작보다 늦지 않으므로(결정 005), 기한 안의 요청이면 희망 일정은 아직 지나지 않았다.
+     */
+    Optional<Reason> checkIgnoringLeadTime(TimeRange wanted) { return check(wanted, false); }
+
+    private Optional<Reason> check(TimeRange wanted, boolean leadTime) {
         LocalDate date = wanted.start().toLocalDate();
-        if (date.isBefore(firstBookable)) return Optional.of(Reason.LEAD_TIME);
+        if (leadTime && date.isBefore(firstBookable)) return Optional.of(Reason.LEAD_TIME);
         if (date.isAfter(lastVisible) || wanted.end().isAfter(date.plusDays(1).atStartOfDay())) return Optional.of(Reason.OUTSIDE_HOURS);
         if (ruleWindows(date).stream().noneMatch(w -> w.contains(wanted))) return Optional.of(Reason.OUTSIDE_HOURS);
         if (busy.stream().anyMatch(b -> b.range().overlaps(wanted))) return Optional.of(Reason.OTHER_SCHEDULE);

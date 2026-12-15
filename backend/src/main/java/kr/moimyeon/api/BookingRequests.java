@@ -62,13 +62,28 @@ class BookingRequests {
     /** nowAvailable·unavailableReason 은 강사 요청함의 대기 요청에서만 채운다(결정 007 D13 "지금은 불가" 표시). */
     record SlotView(long id, int rank, LocalDateTime startsAt, LocalDateTime endsAt, String status, Boolean nowAvailable, String unavailableReason) {}
     record Summary(long id, long instructorId, String instructorName, String orgName, String topic, String status, String statusLabel,
-                   LocalDateTime responseDueAt, LocalDateTime createdAt, List<SlotView> slots) {}
+                   String statusReason, LocalDateTime responseDueAt, LocalDateTime createdAt, List<SlotView> slots) {}
     record Page(List<Summary> items, Long nextCursor) {}
     record Detail(long id, long instructorId, String instructorName, long clientId, String orgName, String contactName, String contactPhone,
                   String topic, String requestNote, String audience, int expectedHeadcount, String sido, String sidoName, String sigungu,
-                  String addressDetail, Integer budget, String status, String statusLabel, LocalDateTime responseDueAt,
+                  String addressDetail, Integer budget, String status, String statusLabel,
+                  /** 섭외자에게 보여 줄 "왜 안 됐는지"(요구서 6-5). 대기·확정이면 null */ String statusReason, LocalDateTime responseDueAt,
                   String declineReason, String declineNote, LocalDateTime respondedAt, LocalDateTime createdAt, List<SlotView> slots,
+                  /** 확정이면 확정 일정 */ InstructorSchedules.BookingView booking,
                   /** 확정된 요청을 보낸 섭외자에게만(결정 009). 그 밖에는 null */ InstructorProfiles.Contact instructorContact) {}
+
+    static final Map<DeclineReason, String> DECLINE_LABELS = Map.of(DeclineReason.SCHEDULE, "일정 불가", DeclineReason.TOPIC_MISMATCH, "주제 불일치",
+            DeclineReason.TERMS_MISMATCH, "조건 불일치", DeclineReason.OTHER, "기타");
+
+    static String statusReason(String status, String declineReason) {
+        return switch (RequestStatus.valueOf(status)) {
+            case PENDING, ACCEPTED -> null;
+            case DECLINED -> "강사가 거절했습니다: " + DECLINE_LABELS.get(DeclineReason.valueOf(declineReason));
+            case EXPIRED -> "응답 기한이 지났습니다.";
+            case CLOSED_BY_CONFLICT -> "강사가 같은 시간의 다른 강의를 확정했습니다.";
+            case CANCELLED_BY_CLIENT -> "요청을 취소했습니다.";
+        };
+    }
 
     // ---------- 생성 ----------
 
@@ -170,7 +185,7 @@ class BookingRequests {
     }
 
     /** 조건부 UPDATE(결정 010). 바뀐 행이 없으면 잠금 규칙이 깨진 것이므로 바로 실패. */
-    private void moveRequest(long id, RequestStatus from, RequestStatus to, String reason, ActorType actor, Long actorId,
+    void moveRequest(long id, RequestStatus from, RequestStatus to, String reason, ActorType actor, Long actorId,
                              LocalDateTime now, boolean responded) {
         BookingTypes.requireRequestTransition(from, to);
         int changed = jdbc.sql("UPDATE booking_requests SET status = :to, updated_at = :now" + (responded ? ", responded_at = :now" : "")
@@ -180,7 +195,7 @@ class BookingRequests {
         BookingHistory.write(jdbc, EntityType.REQUEST, id, from, to, reason, actor, actorId, now);
     }
 
-    private void releaseOpenSlots(long requestId, String reason, ActorType actor, Long actorId, LocalDateTime now) {
+    void releaseOpenSlots(long requestId, String reason, ActorType actor, Long actorId, LocalDateTime now) {
         var open = jdbc.sql("SELECT id FROM booking_request_slots WHERE request_id = :r AND status = 'OPEN' ORDER BY id")
                 .param("r", requestId).query(Long.class).list();
         BookingTypes.requireSlotTransition(SlotStatus.OPEN, SlotStatus.RELEASED);
@@ -192,13 +207,13 @@ class BookingRequests {
         }
     }
 
-    private RequestStatus lockRequest(long id) {
+    RequestStatus lockRequest(long id) {
         return RequestStatus.valueOf(jdbc.sql("SELECT status FROM booking_requests WHERE id = :id FOR UPDATE").param("id", id)
                 .query(String.class).single());
     }
 
     /** 요청의 강사 id. 본인 요청이 아니면 404(있는지도 알리지 않는다). */
-    private long owned(long requestId, String column, long userId) {
+    long owned(long requestId, String column, long userId) {
         return jdbc.sql("SELECT instructor_id FROM booking_requests WHERE id = :id AND " + column + " = :u")
                 .param("id", requestId).param("u", userId).query(Long.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "요청을 찾을 수 없습니다."));
@@ -252,16 +267,16 @@ class BookingRequests {
         String filter = "";
         if (statuses != null) { filter = " AND r.status IN (:statuses)"; params.put("statuses", statuses); }
         var rows = jdbc.sql("""
-                SELECT r.id, r.instructor_id, u.name, r.org_name, r.topic, r.status, r.response_due_at, r.created_at
+                SELECT r.id, r.instructor_id, u.name, r.org_name, r.topic, r.status, r.response_due_at, r.created_at, r.decline_reason
                 FROM booking_requests r JOIN users u ON u.id = r.instructor_id
                 WHERE %s AND r.id < :before%s ORDER BY r.id DESC LIMIT :limit""".formatted(owner, filter))
                 .params(params).query((rs, n) -> new Object[] {rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                        rs.getString(6), rs.getObject(7, LocalDateTime.class), rs.getObject(8, LocalDateTime.class)}).list();
+                        rs.getString(6), rs.getObject(7, LocalDateTime.class), rs.getObject(8, LocalDateTime.class), rs.getString(9)}).list();
         Long next = rows.size() > size ? (Long) rows.get(size - 1)[0] : null;
         if (rows.size() > size) rows = rows.subList(0, size);
         var slots = slots(rows.stream().map(r -> (Long) r[0]).toList(), instructorView);
         var items = rows.stream().map(r -> new Summary((Long) r[0], (Long) r[1], (String) r[2], (String) r[3], (String) r[4], (String) r[5],
-                LABELS.get(RequestStatus.valueOf((String) r[5])), (LocalDateTime) r[6], (LocalDateTime) r[7],
+                LABELS.get(RequestStatus.valueOf((String) r[5])), statusReason((String) r[5], (String) r[8]), (LocalDateTime) r[6], (LocalDateTime) r[7],
                 slots.getOrDefault((Long) r[0], List.of()))).toList();
         return new Page(items, next);
     }
@@ -275,18 +290,26 @@ class BookingRequests {
                         rs.getString("topic"), rs.getString("request_note"), rs.getString("audience"), rs.getInt("expected_headcount"),
                         rs.getString("sido"), catalog.sidoLabel(rs.getString("sido")), rs.getString("sigungu"), rs.getString("address_detail"),
                         (Integer) rs.getObject("budget", Integer.class), rs.getString("status"),
-                        LABELS.get(RequestStatus.valueOf(rs.getString("status"))), rs.getObject("response_due_at", LocalDateTime.class),
+                        LABELS.get(RequestStatus.valueOf(rs.getString("status"))), statusReason(rs.getString("status"), rs.getString("decline_reason")),
+                        rs.getObject("response_due_at", LocalDateTime.class),
                         rs.getString("decline_reason"), rs.getString("decline_note"), rs.getObject("responded_at", LocalDateTime.class),
-                        rs.getObject("created_at", LocalDateTime.class), slots, null)).single();
+                        rs.getObject("created_at", LocalDateTime.class), slots, booking(id), null)).single();
+    }
+
+    private InstructorSchedules.BookingView booking(long requestId) {
+        return jdbc.sql("SELECT id, starts_at, ends_at, status FROM bookings WHERE request_id = :r").param("r", requestId)
+                .query((rs, n) -> new InstructorSchedules.BookingView(rs.getLong(1), rs.getObject(2, LocalDateTime.class),
+                        rs.getObject(3, LocalDateTime.class), rs.getString(4))).optional().orElse(null);
     }
 
     private static Detail withContact(Detail d, InstructorProfiles.Contact c) {
         return new Detail(d.id(), d.instructorId(), d.instructorName(), d.clientId(), d.orgName(), d.contactName(), d.contactPhone(), d.topic(),
                 d.requestNote(), d.audience(), d.expectedHeadcount(), d.sido(), d.sidoName(), d.sigungu(), d.addressDetail(), d.budget(),
-                d.status(), d.statusLabel(), d.responseDueAt(), d.declineReason(), d.declineNote(), d.respondedAt(), d.createdAt(), d.slots(), c);
+                d.status(), d.statusLabel(), d.statusReason(), d.responseDueAt(), d.declineReason(), d.declineNote(), d.respondedAt(),
+                d.createdAt(), d.slots(), d.booking(), c);
     }
 
-    /** 요청별 희망 일정. 강사 화면의 대기 요청이면 지금 가능 여부도 계산한다(강사 본인이므로 사유를 그대로 보여 준다). */
+    /** 요청별 희망 일정. 강사 화면의 대기 요청이면 지금 수락할 수 있는지도 계산한다(수락과 같은 검사, 강사 본인이므로 사유를 그대로 보여 준다). */
     private Map<Long, List<SlotView>> slots(List<Long> requestIds, boolean instructorView) {
         if (requestIds.isEmpty()) return Map.of();
         record Row(long request, long instructor, String requestStatus, long id, int rank, LocalDateTime s, LocalDateTime e, String status) {}
@@ -310,7 +333,7 @@ class BookingRequests {
             Boolean ok = null;
             String why = null;
             if (instructorView && "PENDING".equals(r.requestStatus()) && "OPEN".equals(r.status())) {
-                var reason = schedulesByInstructor.get(r.instructor()).check(new TimeRange(r.s(), r.e()));
+                var reason = schedulesByInstructor.get(r.instructor()).checkIgnoringLeadTime(new TimeRange(r.s(), r.e()));
                 ok = reason.isEmpty();
                 why = reason.map(x -> x.label).orElse(null);
             }
@@ -361,7 +384,7 @@ class BookingRequests {
         return new Valid(in.instructorId(), org, name, phone, topic, note, audience, headcount, sido, sigungu, address, budget, List.copyOf(slots));
     }
 
-    private LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
+    LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
 
     private static LocalDateTime min(LocalDateTime a, LocalDateTime b) { return a.isBefore(b) ? a : b; }
 }

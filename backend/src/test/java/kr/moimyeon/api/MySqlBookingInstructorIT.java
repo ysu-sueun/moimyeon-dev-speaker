@@ -16,7 +16,7 @@ import org.testcontainers.mysql.MySQLContainer;
  * 4단계 시나리오를 실제 MySQL 8.4 + db/01~07(compose 순서)로 다시 돈다. H2 스키마와 실제 DDL 이 어긋나면 여기서 드러난다.
  * 실행: mvn -Pbooking-mysql-it verify (Docker 필요. 없으면 실패하며, 통과로 위장하지 않는다)
  */
-class MySqlBookingInstructorIT extends BookingRequestScenarios {
+class MySqlBookingInstructorIT extends BookingResponseScenarios {
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withDatabaseName("moimyeon_it").withUsername("it_user").withPassword("temporary_test_only");
     static DataSource base;

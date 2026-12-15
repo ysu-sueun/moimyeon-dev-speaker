@@ -5,13 +5,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import static kr.moimyeon.api.AccountController.userId;
 
-/** 섭외 요청 API (5단계). 수락·거절은 6a. 모두 로그인 필요(SecurityConfig "/api/**" authenticated). */
+/** 섭외 요청 API (5단계 생성·취소·조회, 6a 수락·거절). 모두 로그인 필요(SecurityConfig "/api/**" authenticated). */
 @RestController
 @RequestMapping("/api")
 class BookingRequestController {
     private final BookingRequests requests;
+    private final BookingResponses responses;
 
-    BookingRequestController(BookingRequests requests) { this.requests = requests; }
+    BookingRequestController(BookingRequests requests, BookingResponses responses) {
+        this.requests = requests;
+        this.responses = responses;
+    }
 
     @PostMapping("/booking-requests")
     @ResponseStatus(HttpStatus.CREATED)
@@ -42,5 +46,15 @@ class BookingRequestController {
     @GetMapping("/me/received-requests/{id:\\d+}")
     BookingRequests.Detail receivedOne(Principal principal, @PathVariable long id) {
         return requests.instructorDetail(userId(principal), id);
+    }
+
+    @PostMapping("/me/received-requests/{id:\\d+}/accept")
+    BookingRequests.Detail accept(Principal principal, @PathVariable long id, @RequestBody BookingResponses.AcceptInput input) {
+        return responses.accept(userId(principal), id, input);
+    }
+
+    @PostMapping("/me/received-requests/{id:\\d+}/decline")
+    BookingRequests.Detail decline(Principal principal, @PathVariable long id, @RequestBody BookingResponses.DeclineInput input) {
+        return responses.decline(userId(principal), id, input);
     }
 }
