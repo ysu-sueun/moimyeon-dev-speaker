@@ -176,6 +176,46 @@ class InstructorSchedules {
         return InstructorSchedule.of(loadRules(instructor), busy, policy, LocalDate.now(clock));
     }
 
+    /**
+     * 여러 강사의 일정을 한 번에 읽는다(규칙·외부 일정·확정 강의 각 1쿼리). 검색 결과 한 묶음에 쓴다.
+     * 강사마다 load() 를 부르는 것과 같은 결과다(테스트로 확인).
+     */
+    Map<Long, InstructorSchedule> loadMany(Collection<Long> instructors, LocalDate from, LocalDate to) {
+        if (instructors.isEmpty()) return Map.of();
+        LocalDateTime lo = from.atStartOfDay().minus(policy.travelBuffer());
+        LocalDateTime hi = to.plusDays(1).atStartOfDay().plus(policy.travelBuffer());
+        var rules = new HashMap<Long, List<InstructorSchedule.Rule>>();
+        var busy = new HashMap<Long, List<InstructorSchedule.Busy>>();
+        jdbc.sql("SELECT user_id, weekday, start_time, end_time FROM availability_rules WHERE user_id IN (:ids)")
+                .param("ids", instructors).query(rs -> {
+                    rules.computeIfAbsent(rs.getLong("user_id"), k -> new ArrayList<>()).add(new InstructorSchedule.Rule(rs.getInt("weekday"),
+                            rs.getObject("start_time", LocalTime.class), rs.getObject("end_time", LocalTime.class)));
+                });
+        jdbc.sql("SELECT user_id, kind, starts_at, ends_at FROM schedule_blocks WHERE user_id IN (:ids) AND starts_at < :hi AND ends_at > :lo")
+                .param("ids", instructors).param("lo", lo).param("hi", hi).query(rs -> {
+                    busy.computeIfAbsent(rs.getLong("user_id"), k -> new ArrayList<>()).add(new InstructorSchedule.Busy(
+                            InstructorSchedule.BusyKind.valueOf(rs.getString("kind")),
+                            new TimeRange(rs.getObject("starts_at", LocalDateTime.class), rs.getObject("ends_at", LocalDateTime.class))));
+                });
+        jdbc.sql("""
+                SELECT instructor_id, starts_at, ends_at FROM bookings
+                WHERE instructor_id IN (:ids) AND status IN ('CONFIRMED','COMPLETED') AND starts_at < :hi AND ends_at > :lo""")
+                .param("ids", instructors).param("lo", lo).param("hi", hi).query(rs -> {
+                    busy.computeIfAbsent(rs.getLong("instructor_id"), k -> new ArrayList<>()).add(new InstructorSchedule.Busy(
+                            InstructorSchedule.BusyKind.BOOKING,
+                            new TimeRange(rs.getObject("starts_at", LocalDateTime.class), rs.getObject("ends_at", LocalDateTime.class))));
+                });
+        LocalDate today = LocalDate.now(clock);
+        var out = new LinkedHashMap<Long, InstructorSchedule>();
+        for (long id : instructors) out.put(id, InstructorSchedule.of(rules.getOrDefault(id, List.of()), busy.getOrDefault(id, List.of()), policy, today));
+        return out;
+    }
+
+    static Window window(TimeRange r) {
+        // 규칙이 자정을 넘지 않으므로(결정 003) 구간은 모두 같은 날 00:00~23:59 안에 있다.
+        return new Window(r.start().toLocalTime().format(HH_MM), r.end().toLocalTime().format(HH_MM));
+    }
+
     // ---------- 읽기 도우미 ----------
 
     private void requireProfile(long instructor) {
@@ -236,10 +276,6 @@ class InstructorSchedules {
         return new RuleView(r.weekday(), r.start().format(HH_MM), r.end().format(HH_MM));
     }
 
-    private static Window window(TimeRange r) {
-        // 규칙이 자정을 넘지 않으므로(결정 003) 구간은 모두 같은 날 00:00~23:59 안에 있다.
-        return new Window(r.start().toLocalTime().format(HH_MM), r.end().toLocalTime().format(HH_MM));
-    }
 
     private static String text(InstructorSchedule.Rule r) { return r.start().format(HH_MM) + "~" + r.end().format(HH_MM); }
 

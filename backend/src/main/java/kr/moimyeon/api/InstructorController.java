@@ -12,7 +12,6 @@ import static kr.moimyeon.api.AccountController.userId;
 
 /**
  * 4단계 API. /api/me/** 는 로그인한 강사 본인, /api/instructors/** 는 비로그인 공개(연락처·일정 내용 없음).
- * 강사 검색(분야·지역·날짜 필터)은 이 단계에 없다.
  */
 @RestController
 @RequestMapping("/api")
@@ -20,16 +19,28 @@ class InstructorController {
     private final InstructorProfiles profiles;
     private final InstructorSchedules schedules;
     private final InstructorCatalog catalog;
+    private final InstructorSearch search;
 
-    InstructorController(InstructorProfiles profiles, InstructorSchedules schedules, InstructorCatalog catalog) {
+    InstructorController(InstructorProfiles profiles, InstructorSchedules schedules, InstructorCatalog catalog, InstructorSearch search) {
         this.profiles = profiles;
         this.schedules = schedules;
         this.catalog = catalog;
+        this.search = search;
     }
 
     record Options(List<InstructorCatalog.Item> fields, List<InstructorCatalog.Item> sido) {}
 
     // ---------- 공개 ----------
+
+    /** 강사 찾기 (요구서 5-2). 예: /api/instructors?field=PRIVACY&sido=SEOUL&sigungu=중구&date=2030-01-07&start=10:00&end=12:00&after=0 */
+    @GetMapping("/instructors")
+    InstructorSearch.Page search(@RequestParam(required = false) String field, @RequestParam(required = false) String sido,
+            @RequestParam(required = false) String sigungu,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String start, @RequestParam(required = false) String end,
+            @RequestParam(required = false) Long after) {
+        return search.search(new InstructorSearch.Query(field, sido, sigungu, date, start, end, after));
+    }
 
     @GetMapping("/instructors/options")
     Options options() {
