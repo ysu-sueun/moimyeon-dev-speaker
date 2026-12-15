@@ -1,128 +1,250 @@
+// 강사 섭외 데모 데이터 (8b, 결정 020). 로컬 moimyeon DB(127.0.0.1:3307)와 백엔드(기본 http://127.0.0.1:8080)가 켜져 있어야 한다.
+//   node db/seed-demo.mjs                     → 무엇을 넣는지 보여 주기만 함
+//   node db/seed-demo.mjs --apply             → 데이터 넣기 (이미 있으면 건너뜀)
+//   node db/seed-demo.mjs --measure           → HTTP로 강사 검색 응답 시간 재기 (--apply 와 함께 써도 됨)
+//   --api=http://127.0.0.1:8080  백엔드 주소,  --bulk=988  이름 붙은 강사 12명 외에 더 넣을 강사 수(합계 1,000명)
+// 넣는 방법: 계정·강사 프로필·가능 시간·외부 일정은 SQL 한 트랜잭션(빠르게 1,000명), 섭외 요청과 수락·거절·취소는
+// 실제 API를 불러 만든다(상태·이력·잠금이 서비스 규칙 그대로 남도록). 지우는 기능은 없다.
+// mysql2 는 e2e 폴더에 이미 있는 것을 빌려 쓴다(새 라이브러리 없음): 처음이면 e2e 에서 npm ci.
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 
 const require = createRequire(new URL('../e2e/package.json', import.meta.url));
-const mysql = require('mysql2/promise');
-const domain = 'demo.moimyeon.invalid';
-// Shared login for these fictional local accounts only: Moimyeon-demo-26!
-const passwordHash = '$2a$10$td66xTpn6yY.62y.mKNsxOyn15JFq5lfq/GDIroUG18Qwd.pZSQRq';
-const catalog = [
-  ['드로잉', ['다온 드로잉룸', '선과 여백'], ['서울 마포구','서울 성동구'], '관찰한 형태를 선과 색으로 옮겨 봅니다.', ['망원동 골목 어반 스케치','제철 과일 색연필 드로잉','연필로 그리는 반려동물 초상','동네 풍경 수채화 4주','식물 일러스트 기초','저녁 인물 크로키','펜으로 기록하는 여행 엽서']],
-  ['향수', ['오후의 조향실', '향의 정원'], ['서울 성동구','서울 용산구'], '향료를 시향한 뒤 원하는 향의 조합을 기록합니다.', ['비 오는 날의 우디 향수','시트러스 퍼퓸 블렌딩','나만의 계절 향수 만들기','노트별 조향 입문 4주','포근한 패브릭 미스트','허브와 숲을 담은 룸 스프레이','두 사람의 시그니처 향']],
-  ['목공', ['결 목공소', '나무의 시간'], ['서울 영등포구','경기 안양시'], '나뭇결에 맞춰 손으로 다듬고 오일로 마감합니다.', ['원목 티 코스터 만들기','작은 월넛 트레이','책상 위 원목 정리함','손공구 목공 입문 4주','오크 도마 만들기','작은 원목 선반 만들기','나무로 깎는 디저트 스푼']],
-  ['도자기', ['온유 도예실', '흙빛 공방'], ['서울 마포구','경기 수원시'], '흙을 성형해 일상에서 사용할 기물을 빚습니다.', ['손으로 빚는 커피잔','토요일 물레 체험','흙으로 만드는 디저트 접시','물레 도예 기초 4주','여름빛 세라믹 화병','고양이 모양 수저받침','하루 한 잔, 손잡이 머그']],
-  ['반지', ['은결 금속공방', '스튜디오 고리'], ['서울 종로구','서울 마포구'], '금속의 표면 질감을 고르고 작업한 뒤 광을 냅니다.', ['은반지 각인 원데이','실버 텍스처 반지','둘이 만드는 커플 링','금속공예 기초 4주','물결 무늬 실버 링','작은 스톤 포인트 반지','겹쳐 끼는 실버 밴드']],
-  ['베이킹', ['모퉁이 오븐', '반죽의 계절'], ['서울 성동구','경기 안양시'], '재료를 계량하고 반죽 상태를 확인하며 직접 구워 봅니다.', ['레몬 마들렌과 글레이즈','제철 과일 타르트','겉바속촉 소금빵','홈베이킹 기본기 4주','작은 바스크 치즈케이크','초콜릿 휘낭시에','집에서 굽는 포카치아']],
-  ['선물', ['소담 플라워', '종이 한 장'], ['서울 용산구','서울 영등포구'], '재료와 색을 골라 선물로 전할 작품을 완성합니다.', ['계절 꽃다발 포장','말린 꽃으로 리스 만들기','손글씨 선물 카드','계절 꽃꽂이 4주','작은 꽃 상자 만들기','리본과 포장지 워크숍','책상 위 미니 꽃병']],
-  ['스포츠', ['숨 요가룸', '느린 움직임'], ['서울 마포구','경기 수원시'], '강사의 안내를 따라 개인의 움직임 범위에 맞춰 연습합니다.', ['토요일 아침 스트레칭','퇴근 후 초보 요가','몸을 푸는 호흡과 균형','요가 기초 자세 4주','오전 매트 필라테스','주말 어깨·등 가동성','저녁 회복 스트레칭']],
-];
-const day = 86400000;
-const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-const date = offset => new Date(Date.parse(today) + offset * day).toISOString().slice(0, 10);
-const stamp = (offset, hour) => date(offset) + ' ' + String(hour).padStart(2, '0') + ':00:00';
+const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace(/^--/, '').split('='); return [k, v.length ? v.join('=') : true]; }));
+const API = String(args.api ?? 'http://127.0.0.1:8080').replace(/\/$/, '');
+const BULK = Number(args.bulk ?? 988);
+const DOMAIN = 'booking.demo.moimyeon.invalid';
+// 데모 전용 비밀번호와 그 BCrypt 값(옛 시드와 같은 값, README에 적힌 시연용). 실제 서비스 계정에 쓰지 않는다.
+const DEMO_PASSWORD = 'Moimyeon-demo-26!';
+const DEMO_HASH = '$2a$10$td66xTpn6yY.62y.mKNsxOyn15JFq5lfq/GDIroUG18Qwd.pZSQRq';
 
-if (!process.argv.includes('--apply')) {
-  console.log('로컬 moimyeon DB에 가상 계정 64개, 클래스 56개, 신청 144개를 추가합니다. 실행: node db/seed-demo.mjs --apply');
+// ---------- 날짜: 한국 시각 기준 오늘. 요청은 최소 3일 뒤(min-lead-days)여야 해서 7일 뒤 이후 첫 월요일(MON)을 기준으로 잡는다 ----------
+const DAY = 86_400_000;
+const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+const plus = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const isoWeekday = date => (new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7 + 1;   // 월=1 … 일=7 (서버와 같음)
+const MON = (() => { let d = plus(today, 7); while (isoWeekday(d) !== 1) d = plus(d, 1); return d; })();
+const at = (date, time) => `${date}T${time}:00`;
+const dbAt = (date, time) => `${date} ${time}:00`;
+
+// ---------- 이름 붙은 강사 12명 (화면 시연용). blocks: [종류, MON 기준 날짜 차이, 시작, 종료, 메모] ----------
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const rules = (days, ...ranges) => days.flatMap(weekday => ranges.map(([start, end]) => ({ weekday, start, end })));
+const all = sido => ({ sido, sigungu: '*' });
+const SIDO = ['SEOUL', 'BUSAN', 'DAEGU', 'INCHEON', 'GWANGJU', 'DAEJEON', 'ULSAN', 'SEJONG', 'GYEONGGI', 'GANGWON', 'CHUNGBUK', 'CHUNGNAM', 'JEONBUK', 'JEONNAM', 'GYEONGBUK', 'GYEONGNAM', 'JEJU'];
+const INSTRUCTORS = [
+  { key: 'inst01', name: '김하늘', fields: ['HARASSMENT_PREVENTION', 'WORKPLACE_BULLYING'], base: ['SEOUL', '마포구'], regions: [all('SEOUL'), all('GYEONGGI')],
+    fee: ['PER_LECTURE', 500000], topics: '직장 내 성희롱 예방, 괴롭힘 예방', rules: rules(WEEKDAYS, ['09:00', '18:00']),
+    blocks: [['EXTERNAL_LECTURE', 2, '13:00', '16:00', '다른 기관 강의'], ['PERSONAL', 4, '09:00', '18:00', '개인 일정']] },
+  { key: 'inst02', name: '이도윤', fields: ['PRIVACY', 'DIGITAL_IT'], base: ['SEOUL', '영등포구'], regions: [all('SEOUL'), all('INCHEON')],
+    fee: ['HOURLY', 150000], topics: '개인정보 보호, 생성형 AI 업무 활용', rules: rules([2, 4], ['13:00', '21:00']), blocks: [['EXTERNAL_LECTURE', 8, '14:00', '17:00', '외부 강의']] },
+  { key: 'inst03', name: '박서연', fields: ['INDUSTRIAL_SAFETY'], base: ['ULSAN', '남구'], regions: [all('ULSAN'), all('BUSAN'), all('GYEONGNAM')],
+    fee: ['NEGOTIABLE', null], topics: '산업안전보건, 중대재해 예방', rules: rules([1, 3, 5], ['08:00', '17:00']), blocks: [['EXTERNAL_LECTURE', 0, '13:00', '15:00', '현장 점검']] },
+  { key: 'inst04', name: '최민재', fields: ['DISABILITY_AWARENESS'], base: ['DAEJEON', '서구'], regions: [all('DAEJEON'), all('SEJONG'), all('CHUNGNAM')],
+    fee: ['PER_LECTURE', 400000], topics: '직장 내 장애인 인식개선', rules: rules(WEEKDAYS, ['10:00', '16:00']), blocks: [] },
+  { key: 'inst05', name: '정유진', fields: ['LEADERSHIP', 'COMMUNICATION_CS'], base: ['SEOUL', '강남구'],
+    regions: [{ sido: 'SEOUL', sigungu: '강남구' }, { sido: 'SEOUL', sigungu: '서초구' }, { sido: 'GYEONGGI', sigungu: '성남시' }],
+    fee: ['HOURLY', 200000], topics: '중간관리자 리더십, 고객 응대', rules: rules([1, 2, 3, 4], ['09:00', '12:00'], ['14:00', '18:00']), blocks: [['PERSONAL', 1, '14:00', '18:00', '']] },
+  { key: 'inst06', name: '한지민', fields: ['COMMUNICATION_CS'], base: ['BUSAN', '해운대구'], regions: [all('BUSAN')],
+    fee: ['NEGOTIABLE', null], topics: '감정노동 관리, 고객 응대', rules: [...rules(WEEKDAYS, ['18:00', '21:00']), ...rules([6], ['10:00', '17:00'])], blocks: [] },
+  { key: 'inst07', name: '윤성호', fields: ['HUMANITIES'], base: ['GWANGJU', '동구'], regions: [all('GWANGJU'), all('JEONNAM')],
+    fee: ['PER_LECTURE', 300000], topics: '고전으로 읽는 일과 삶', rules: rules([3, 4, 5], ['10:00', '17:00']), blocks: [] },
+  { key: 'inst08', name: '서다온', fields: ['HARASSMENT_PREVENTION', 'DISABILITY_AWARENESS', 'PRIVACY', 'WORKPLACE_BULLYING'], base: ['GYEONGGI', '수원시'], regions: [all('GYEONGGI'), all('SEOUL')],
+    fee: ['PER_LECTURE', 350000], topics: '법정 의무교육 4종 한 번에', rules: rules(WEEKDAYS, ['09:00', '18:00']), blocks: [['EXTERNAL_LECTURE', 9, '09:00', '12:00', '정기 출강']] },
+  { key: 'inst09', name: '강태오', fields: ['DIGITAL_IT'], base: ['SEOUL', '성동구'], regions: [all('SEOUL'), all('GYEONGGI')],
+    fee: ['HOURLY', 180000], topics: '업무 자동화, 데이터 문해력', rules: rules([3, 4, 5], ['13:00', '18:00']), blocks: [] },
+  { key: 'inst10', name: '오하린', fields: ['INDUSTRIAL_SAFETY', 'HARASSMENT_PREVENTION'], base: ['DAEGU', '수성구'], regions: [all('DAEGU'), all('GYEONGBUK')],
+    fee: ['PER_LECTURE', 450000], topics: '건설·제조 현장 안전, 성희롱 예방', rules: rules(WEEKDAYS, ['08:00', '17:00']), blocks: [['PERSONAL', 3, '08:00', '12:00', '']] },
+  { key: 'inst11', name: '임준서', fields: ['LEADERSHIP'], base: ['SEJONG', null], regions: SIDO.map(all),
+    fee: ['PER_LECTURE', 600000], topics: '전국 출강 리더십 과정', rules: rules([1, 2, 3, 4, 5, 6], ['09:00', '18:00']), blocks: [] },
+  { key: 'inst12', name: '신예은', fields: ['PRIVACY'], base: ['JEJU', '제주시'], regions: [all('JEJU')],
+    fee: ['NEGOTIABLE', null], topics: '개인정보 보호 실무', rules: rules([1, 3], ['10:00', '15:00']), blocks: [] },
+];
+const CLIENTS = [
+  { key: 'org01', name: '울산 바다제조 인사팀' },
+  { key: 'org02', name: '서울 한빛구청 총무과' },
+  { key: 'org03', name: '부산 온누리병원 교육팀' },
+  { key: 'org04', name: '경기 새솔초등학교' },
+  { key: 'org05', name: '대전 과학기업협회' },
+];
+// 섭외 요청: [섭외자, 강사, 강의 장소 시/도, 시/군/구, 희망 일정들(MON 기준 날짜 차이, 시작, 종료), 이후 처리]
+// 같은 섭외자가 같은 강사에게 대기 요청을 두 건 둘 수는 없다(결정 005 D5).
+const REQUESTS = [
+  ['org02', 'inst01', 'SEOUL', '마포구', [[0, '10:00', '12:00'], [1, '10:00', '12:00']], 'accept'],          // 확정 → 연락처 공개
+  ['org04', 'inst01', 'GYEONGGI', '수원시', [[0, '10:30', '12:30']], 'closed'],                              // 위 수락으로 자동 마감
+  ['org01', 'inst03', 'ULSAN', '남구', [[2, '09:00', '11:00'], [4, '14:00', '16:00']], null],                 // 응답 대기, 희망 일정 2개
+  ['org04', 'inst08', 'GYEONGGI', '수원시', [[3, '13:00', '15:00']], 'decline'],                             // 거절(주제 안 맞음)
+  ['org05', 'inst04', 'DAEJEON', '유성구', [[1, '10:00', '12:00']], 'cancel'],                               // 섭외자 취소
+  ['org02', 'inst02', 'SEOUL', '마포구', [[1, '14:00', '16:00'], [3, '18:00', '20:00'], [10, '13:00', '15:00']], null], // 응답 대기, 희망 일정 3개
+  ['org02', 'inst08', 'SEOUL', '마포구', [[7, '14:00', '16:00']], 'accept'],                                 // 확정
+  ['org03', 'inst06', 'BUSAN', '해운대구', [[5, '10:00', '13:00']], null],                                   // 토요일 강의 대기
+  ['org01', 'inst10', 'GYEONGBUK', '포항시', [[10, '13:00', '15:00']], 'accept'],                            // 확정
+];
+const EXPECTED = { ACCEPTED: 3, CANCELLED_BY_CLIENT: 1, CLOSED_BY_CONFLICT: 1, DECLINED: 1, PENDING: 3 };
+
+// ---------- 나머지 강사(합계 1,000명 맞추기): 정해진 씨앗으로 만든 무작위 값이라 다시 만들어도 같다 ----------
+const FIELDS = ['HARASSMENT_PREVENTION', 'DISABILITY_AWARENESS', 'PRIVACY', 'INDUSTRIAL_SAFETY', 'WORKPLACE_BULLYING', 'LEADERSHIP', 'COMMUNICATION_CS', 'DIGITAL_IT', 'HUMANITIES'];
+const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
+const GIVEN = ['민준', '서윤', '도현', '하은', '지호', '수아', '예준', '지유', '시우', '채원', '주원', '다인', '건우', '소율', '현서', '유나'];
+let seed = 20261216;
+const rand = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+const pick = list => list[rand(list.length)];
+const hhmm = minutes => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+function bulkInstructor(i) {
+  const fields = [...new Set(Array.from({ length: 1 + rand(3) }, () => pick(FIELDS)))];
+  const regions = [...new Set(Array.from({ length: 1 + rand(3) }, () => pick(SIDO)))].map(all);
+  const days = [...new Set(Array.from({ length: 2 + rand(4) }, () => 1 + rand(7)))].sort();
+  const start = (8 + rand(5)) * 60, end = Math.min(start + (4 + rand(6)) * 60, 22 * 60);
+  const blocks = Array.from({ length: rand(5) }, () => {
+    const from = (8 + rand(9)) * 60 + 30 * rand(2);
+    return [rand(2) ? 'EXTERNAL_LECTURE' : 'PERSONAL', rand(60), hhmm(from), hhmm(Math.min(from + (1 + rand(4)) * 60, 23 * 60)), ''];
+  });
+  return { key: `bulk${String(i).padStart(4, '0')}`, name: pick(SURNAMES) + pick(GIVEN), fields, base: [regions[0].sido, null], regions,
+    fee: rand(3) === 0 ? ['NEGOTIABLE', null] : ['PER_LECTURE', 200000 + 50000 * rand(8)], topics: '기관 맞춤 교육',
+    rules: rules(days, [hhmm(start), hhmm(end)]), blocks };
+}
+
+const email = key => `${key}@${DOMAIN}`;
+const phone = n => `010-9${String(Math.floor(n / 10000)).padStart(3, '0')}-${String(n % 10000).padStart(4, '0')}`;
+
+if (!args.apply && !args.measure) {
+  console.log(`로컬 moimyeon DB에 데모 데이터를 넣습니다 (기준 월요일 ${MON}).
+- 강사 ${INSTRUCTORS.length + BULK}명: 이름 붙은 강사 ${INSTRUCTORS.length}명(inst01~inst12) + 무작위 강사 ${BULK}명(bulk0001~). 프로필·출강 지역·요일별 가능 시간·외부/개인 일정
+- 섭외자 ${CLIENTS.length}명(org01~org05), 섭외 요청 ${REQUESTS.length}건: 확정 3, 자동 마감 1, 거절 1, 섭외자 취소 1, 응답 대기 3 (실제 API로 만듦)
+- 계정 이메일은 <키>@${DOMAIN}, 비밀번호는 README의 데모 비밀번호
+실행: node db/seed-demo.mjs --apply   |   검색 시간 재기: node db/seed-demo.mjs --measure`);
   process.exit(0);
 }
+
+// ---------- HTTP: 세션 쿠키와 CSRF를 들고 다니는 작은 클라이언트 ----------
+class Session {
+  cookie = '';
+  async call(method, path, body, form = false) {
+    const headers = { Accept: 'application/json' };
+    if (method !== 'GET') {
+      const csrf = await this.call('GET', '/api/auth/csrf');
+      headers[csrf.header] = csrf.token;
+    }
+    if (this.cookie) headers.Cookie = this.cookie;
+    if (body !== undefined) headers['Content-Type'] = form ? 'application/x-www-form-urlencoded' : 'application/json';
+    const res = await fetch(API + path, { method, headers, body: body === undefined ? undefined : form ? new URLSearchParams(body) : JSON.stringify(body) });
+    for (const c of res.headers.getSetCookie()) if (c.startsWith('JSESSIONID=')) this.cookie = c.split(';')[0];
+    const text = await res.text();
+    if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text.slice(0, 300)}`);
+    return text ? JSON.parse(text) : null;
+  }
+  static async login(key) {
+    const s = new Session();
+    await s.call('POST', '/api/auth/login', { email: email(key), password: DEMO_PASSWORD }, true);
+    return s;
+  }
+}
+
+async function apply(db) {
+  const [[lock]] = await db.query("SELECT GET_LOCK('moimyeon:demo-booking:v1', 8) AS acquired");
+  if (lock.acquired !== 1) throw new Error('다른 데모 데이터 작업이 끝난 뒤 다시 실행하세요.');
+  const total = INSTRUCTORS.length + BULK + CLIENTS.length;
+  const [[{ n: existing }]] = await db.execute('SELECT COUNT(*) AS n FROM users WHERE email LIKE ?', ['%@' + DOMAIN]);
+  if (existing && existing !== total) throw new Error(`데모 계정이 ${existing}개 있습니다(기대 ${total}). --bulk 값을 처음과 같게 주세요.`);
+  const ids = new Map();
+  if (existing) {
+    console.log(`데모 계정 ${existing}개가 이미 있어 계정·강사 데이터는 건너뜁니다.`);
+    const [rows] = await db.execute('SELECT id, email FROM users WHERE email LIKE ?', ['%@' + DOMAIN]);
+    for (const r of rows) ids.set(r.email.split('@')[0], r.id);
+  } else {
+    const started = performance.now();
+    const people = [...INSTRUCTORS, ...Array.from({ length: BULK }, (_, i) => bulkInstructor(i + 1))];
+    await db.beginTransaction();
+    try {
+      let n = 0;
+      for (const c of CLIENTS) {
+        const [r] = await db.execute('INSERT INTO users(email,password_hash,name,phone,role) VALUES (?,?,?,?,?)', [email(c.key), DEMO_HASH, c.name.split(' ')[1] + ' 담당자', phone(++n), 'USER']);
+        ids.set(c.key, r.insertId);
+      }
+      for (const p of people) {
+        // 강사 프로필을 저장하면 서비스가 역할을 HOST 로 바꾼다(InstructorProfiles). 같은 결과를 바로 넣는다.
+        const [r] = await db.execute('INSERT INTO users(email,password_hash,name,phone,role) VALUES (?,?,?,?,?)', [email(p.key), DEMO_HASH, p.name, phone(++n), 'HOST']);
+        const id = r.insertId; ids.set(p.key, id);
+        await db.execute(`INSERT INTO instructor_profiles(user_id,intro,main_topics,career_summary,base_sido,base_sigungu,fee_type,fee_amount,contact_phone,contact_email)
+          VALUES (?,?,?,?,?,?,?,?,?,?)`, [id, `${p.name} 강사입니다. 기관 상황에 맞춰 사례 중심으로 진행합니다.`, p.topics,
+          '공공기관·기업 출강 경력 (데모 데이터)', p.base[0], p.base[1], p.fee[0], p.fee[1], phone(n), email(p.key)]);
+        await db.query('INSERT INTO instructor_fields(user_id,field_code) VALUES ?', [p.fields.map(f => [id, f])]);
+        await db.query('INSERT INTO instructor_regions(user_id,sido,sigungu) VALUES ?', [p.regions.map(r => [id, r.sido, r.sigungu])]);
+        await db.query('INSERT INTO availability_rules(user_id,weekday,start_time,end_time) VALUES ?', [p.rules.map(r => [id, r.weekday, r.start, r.end])]);
+        if (p.blocks.length) await db.query('INSERT INTO schedule_blocks(user_id,kind,starts_at,ends_at,memo) VALUES ?',
+          [p.blocks.map(([kind, d, s, e, memo]) => [id, kind, dbAt(plus(MON, d), s), dbAt(plus(MON, d), e), memo || null])]);
+      }
+      await db.commit();
+    } catch (e) { await db.rollback(); throw e; }
+    console.log(`계정·강사 데이터: 강사 ${people.length}명, 섭외자 ${CLIENTS.length}명 (${Math.round(performance.now() - started)} ms, 한 트랜잭션)`);
+  }
+
+  // 섭외 요청은 실제 API로. 이미 데모 요청이 있으면 다시 만들지 않는다.
+  const clientIds = CLIENTS.map(c => ids.get(c.key));
+  const [[{ n: made }]] = await db.query('SELECT COUNT(*) AS n FROM booking_requests WHERE client_id IN (?)', [clientIds]);
+  if (made) {
+    console.log(`데모 섭외 요청 ${made}건이 이미 있어 건너뜁니다.`);
+    return;
+  }
+  const sessions = new Map();
+  const as = async key => sessions.get(key) ?? sessions.set(key, await Session.login(key)).get(key);
+  const created = [];
+  for (const [org, inst, sido, sigungu, slots, after] of REQUESTS) {
+    const c = CLIENTS.find(x => x.key === org);
+    const body = { instructorId: ids.get(inst), orgName: c.name, contactName: '교육 담당자', contactPhone: '010-2000-3000',
+      topic: INSTRUCTORS.find(x => x.key === inst).topics.split(',')[0] + ' 교육', requestNote: '데모 요청입니다.',
+      audience: '전 직원', expectedHeadcount: 40, sido, sigungu, addressDetail: '본관 대강당', budget: 400000,
+      slots: slots.map(([d, s, e]) => ({ startsAt: at(plus(MON, d), s), endsAt: at(plus(MON, d), e) })) };
+    const r = await (await as(org)).call('POST', '/api/booking-requests', body);
+    created.push({ id: r.id, org, inst, after, slotId: r.slots[0].id });
+  }
+  // 수락(같은 시간의 다른 요청은 서비스가 자동 마감) → 거절 → 섭외자 취소
+  for (const r of created.filter(x => x.after === 'accept'))
+    await (await as(r.inst)).call('POST', `/api/me/received-requests/${r.id}/accept`, { slotId: r.slotId });
+  for (const r of created.filter(x => x.after === 'decline'))
+    await (await as(r.inst)).call('POST', `/api/me/received-requests/${r.id}/decline`, { reason: 'TOPIC_MISMATCH', note: '요청하신 대상(초등 교직원)에 맞는 사례가 부족합니다.' });
+  for (const r of created.filter(x => x.after === 'cancel'))
+    await (await as(r.org)).call('POST', `/api/me/booking-requests/${r.id}/cancel`, {});
+  const [states] = await db.query('SELECT status, COUNT(*) AS n FROM booking_requests WHERE client_id IN (?) GROUP BY status ORDER BY status', [clientIds]);
+  console.log('데모 섭외 요청:', states.map(s => `${s.status} ${s.n}`).join(', '));
+  for (const [k, v] of Object.entries(EXPECTED))
+    if (Number(states.find(s => s.status === k)?.n ?? 0) !== v) throw new Error(`요청 상태 ${k} 가 ${v}건이 아닙니다.`);
+}
+
+// ---------- HTTP 검색 응답 시간: 4b 부하 테스트와 비슷한 검색 6가지(마지막만 데모 데이터에 맞춰 늦은 시간대), 5회 예열 뒤 30회 (응답 본문을 다 읽을 때까지) ----------
+async function measure(db) {
+  const [[{ n }]] = await db.query('SELECT COUNT(*) AS n FROM instructor_profiles');
+  const wed = plus(MON, 2);
+  const cases = [
+    ['조건 없음', {}],
+    ['분야+시/도', { field: 'PRIVACY', sido: 'SEOUL' }],
+    ['날짜만', { date: wed }],
+    ['날짜+시간대', { date: wed, start: '10:00', end: '12:00' }],
+    ['분야+시/도+날짜+시간대', { field: 'LEADERSHIP', sido: 'GYEONGGI', date: wed, start: '14:00', end: '16:00' }],
+    ['날짜+늦은 시간대(18:00~20:00)', { date: wed, start: '18:00', end: '20:00' }],
+  ];
+  const s = new Session();
+  console.log(`HTTP 검색 응답 시간: ${API}/api/instructors, 강사 프로필 ${n}명, 기준 날짜 ${wed}, 5회 예열 후 30회`);
+  console.log('| 검색 | 첫 페이지 | 중앙값 ms | 최대 ms |\n|---|---|---|---|');
+  for (const [label, q] of cases) {
+    const path = '/api/instructors?' + new URLSearchParams(q);
+    let page;
+    for (let i = 0; i < 5; i++) page = await s.call('GET', path);
+    const times = [];
+    for (let i = 0; i < 30; i++) { const t = performance.now(); page = await s.call('GET', path); times.push(performance.now() - t); }
+    times.sort((a, b) => a - b);
+    console.log(`| ${label} | ${page.items.length}명 | ${((times[14] + times[15]) / 2).toFixed(1)} | ${times[29].toFixed(1)} |`);
+  }
+}
+
+const mysql = require('mysql2/promise');
 const env = parseEnv(await readFile(new URL('../.env', import.meta.url), 'utf8'));
 if (!env.MYSQL_PASSWORD) throw new Error('.env의 MYSQL_PASSWORD가 필요합니다.');
-const db = await mysql.createConnection({
-  host: '127.0.0.1', port: 3307, database: 'moimyeon', user: 'moimyeon',
-  password: env.MYSQL_PASSWORD, charset: 'utf8mb4', connectTimeout: 5000,
-});
-const insert = async (sql, values) => (await db.execute(sql, values))[0].insertId;
-const addUser = (email, name, role, bio = null) => insert(
-  'INSERT INTO users(email,password_hash,name,role,host_bio) VALUES (?,?,?,?,?)',
-  [email + '@' + domain,passwordHash,name,role,bio]);
-const totals = { hosts: 0, students: 0, courses: 0, candidates: 0, sessions: 0, applications: 0 };
-
+try { await fetch(API + '/api/health'); } catch { throw new Error(`백엔드(${API})에 연결하지 못했습니다. docker compose up 또는 mvn spring-boot:run 으로 켜 주세요.`); }
+const db = await mysql.createConnection({ host: '127.0.0.1', port: 3307, database: 'moimyeon', user: 'moimyeon',
+  password: env.MYSQL_PASSWORD, charset: 'utf8mb4', connectTimeout: 5000, timezone: '+09:00', dateStrings: true });
 try {
-  const [[lock]] = await db.query("SELECT GET_LOCK('moimyeon:demo-catalog:v1', 8) AS acquired");
-  if (lock.acquired !== 1) throw new Error('다른 시연 데이터 작업이 끝난 뒤 다시 실행하세요.');
-  const [[existing]] = await db.execute('SELECT COUNT(*) AS n FROM users WHERE email LIKE ?', ['%@' + domain]);
-  if (existing.n) {
-    if (existing.n !== 64) throw new Error('기존 시연 계정 일부가 있어 중복 삽입을 중단했습니다.');
-    console.log('시연 계정 64개가 이미 있습니다. 추가 기록을 만들지 않았습니다.');
-  } else {
-    await db.beginTransaction();
-    const hosts = [];
-    for (const [c, [category, studios]] of catalog.entries()) {
-      for (const [h, name] of studios.entries()) {
-        hosts.push(await addUser(`host${String(c*2+h+1).padStart(2,'0')}`, name, 'HOST',
-          `${category} 수업을 진행합니다. 처음 해 보는 분도 재료와 도구부터 차근차근 안내합니다.`));
-        totals.hosts++;
-      }
-    }
-    const surnames = ['김','이','박','최','정','한','윤','서'];
-    const names = ['서현','도윤','지민','유진','민재','하린'];
-    const students = [];
-    for (const surname of surnames) {
-      for (const name of names) {
-        students.push(await addUser('student' + String(students.length+1).padStart(2,'0'), surname+name,'USER'));
-        totals.students++;
-      }
-    }
-    for (let round=0;round<7;round++) {
-      for (const [c,[category,,regions,intro,titles]] of catalog.entries()) {
-        const index = round*8+c;
-        const variety = (round+c)%7;
-        const status = variety===0 ? 'CANCELLED' : variety===1 ? 'CONFIRMED' : 'RECRUITING';
-        const recruiting = status==='RECRUITING';
-        const closes = stamp(recruiting ? 2+(index%11) : -(1+index%4), 17);
-        const price = round===5 && c===7 ? 0 : [35000,45000,65000,135000,89000,58000,105000][round]+c*1000;
-        const description = intro+'\n\n[커리큘럼]\n도구 소개 → 강사 시연 → 개별 실습과 피드백\n\n[포함 항목]\n수업에 사용하는 기본 도구와 공용 재료\n\n[준비물·유의사항]\n수업 10분 전에 도착해 주세요. 시작 전 안내를 확인해 주세요.';
-        const course = await insert('INSERT INTO courses(host_id,title,description,category,region,address_detail,price,min_capacity,max_capacity,status,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-          [hosts[c*2+round%2],titles[round],description,category,regions[(round+c)%2],'가상 공방 · 시연용 주소',price,2,6,status,stamp(-18+round,12)]);
-        await insert('INSERT INTO ranked_recruitments(course_id,closes_at,max_open,method,decided_at,flow_version,phase,finalized_at) VALUES (?,?,?,?,?,2,?,?)',
-          [course,closes,round%3===0?2:1,round%2?'LEXICOGRAPHIC':'POINTS',recruiting?null:closes,status,recruiting?null:closes]);
-        const slots=[];
-        for (let s=0;s<(index%6===0?3:2);s++) {
-          const start=9+round*7+c+s*3;
-          const hour=[10,14,19][(round+c+s)%3];
-          const count=round===3?4:round===4?3:1;
-          const slotState=recruiting?'OPEN':status==='CONFIRMED'&&s===0?'CONFIRMED':status==='CANCELLED'?'CANCELLED':'CLOSED';
-          const slot=await insert('INSERT INTO course_slots(course_id,starts_at,ends_at,decision_at,status,active_count) VALUES (?,?,?,?,?,?)',
-            [course,stamp(start,hour),stamp(start+(count-1)*7,hour+2),closes,slotState,slotState==='CONFIRMED'?2:0]);
-          slots.push(slot);
-          const weekday = '일월화수목금토'[new Date(Date.parse(date(start))).getUTCDay()];
-          const period = hour<12?'오전':hour<18?'오후':'저녁';
-          await insert('INSERT INTO ranked_candidates(slot_id,label,minimum,capacity) VALUES (?,?,2,6)',[slot,`${weekday}요일 ${period}반`]);
-          totals.candidates++;
-          for(let n=0;n<count;n++) {
-            await insert('INSERT INTO ranked_sessions(slot_id,session_no,starts_at,ends_at) VALUES (?,?,?,?)',[slot,n+1,stamp(start+n*7,hour),stamp(start+n*7,hour+2)]);
-            totals.sessions++;
-          }
-          if(slotState==='CANCELLED'||slotState==='CLOSED') {
-            await insert('INSERT INTO ranked_decision_notes(slot_id,reason,decided_at) VALUES (?,?,?)',
-              [slot,slotState==='CANCELLED'?'MINIMUM_NOT_MET':'NOT_SELECTED',closes]);
-          }
-        }
-        const count = recruiting?3:status==='CONFIRMED'?2:1;
-        for (let a=0;a<count;a++) {
-          const assigned = status==='CONFIRMED'?slots[0]:null;
-          const state=recruiting?'SUBMITTED':assigned?'REGISTERED':'UNPLACED';
-          const student=students[(index*3+a)%students.length];
-          const app=await insert('INSERT INTO ranked_applications(course_id,user_id,allow_move,state,assigned_slot_id,receive_proposals) VALUES (?,?,?,?,?,?)',[course,student,a!==2,state,assigned,a!==1]);
-          const choices=recruiting?[slots[a%slots.length],slots[(a+1)%slots.length]]:[slots[0]];
-          for (const [rank,slot] of choices.entries()) {
-            await insert('INSERT INTO ranked_preferences(application_id,slot_id,preference_rank,auto_confirm) VALUES (?,?,?,?)',[app,slot,rank+1,rank===0 && (!recruiting||a!==2)]);
-          }
-          await insert('INSERT INTO ranked_payments(application_id,amount,state) VALUES (?,?,?)',[app,price,recruiting?'HELD':assigned?'ALLOCATED':'REFUNDED']);
-          if(assigned) await insert('INSERT INTO ranked_assignment_events(application_id,to_slot_id,occurred_at) VALUES (?,?,?)',[app,assigned,closes]);
-          totals.applications++;
-        }
-        totals.courses++;
-      }
-    }
-    if (totals.courses !== 56 || totals.applications !== 144) throw new Error('예상 데이터 건수와 다릅니다.');
-    await db.commit();
-    console.log(JSON.stringify(totals));
-  }
-} catch (error) {
-  await db.rollback();
-  throw error;
-} finally {
-  await db.end();
-}
+  if (args.apply) await apply(db);
+  if (args.measure) await measure(db);
+} finally { await db.end(); }

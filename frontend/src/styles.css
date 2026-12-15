@@ -21,22 +21,7 @@ fieldset { border: 1px solid #aab9ae; display: grid; gap: 10px; min-width: 0; }
 input[type=checkbox] { width: auto; }
 .cards ol li { padding: 4px 0; border: 0; }
 
-.schedule-editor, .editor-schedule-preview { display: grid; gap: .75rem; }
-.schedule-editor p { margin: 0; }
-.schedule-weekdays, .schedule-actions, .time-field { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
-.schedule-weekdays button { padding-inline: .8rem; }
-.schedule-weekdays button[aria-pressed="true"], .schedule-calendar .scheduled { background: #1d4ed8; color: white; }
+.time-field { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .schedule-times { display: flex; flex-wrap: wrap; gap: .75rem; }
 .time-field select, .time-field input { width: auto; }
 .time-field input { max-width: 5rem; }
-.schedule-expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .2s ease; }
-.schedule-expand.expanded { grid-template-rows: 1fr; }
-.schedule-expand > div { min-height: 0; overflow: hidden; }
-.schedule-calendars { display: flex; gap: .8rem; overflow-x: auto; padding-bottom: .25rem; }
-.schedule-calendars section { flex: 0 0 12rem; }
-.schedule-calendar { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: .15rem; }
-.schedule-calendar span { border-radius: .35rem; padding-block: .15rem; }
-.editor-schedule-preview li { margin-block: .35rem; }
-.editor-schedule-preview li > button { margin-inline-start: .5rem; }
-.schedule-actions { margin-top: .75rem; }
-@media (prefers-reduced-motion: reduce) { .schedule-expand { transition: none; } }

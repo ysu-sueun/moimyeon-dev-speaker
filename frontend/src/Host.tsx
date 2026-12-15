@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, errorMessage } from './api.ts';
-import { TimeFields } from './ScheduleEditor.tsx';
+import { TimeFields } from './TimeFields.tsx';
 import { Form, Problem, Resource } from './ui.tsx';
 import {
   BLOCK_KIND, DECLINE_REASONS, FEE_TYPE, WEEKDAYS, WEEKDAY_LABEL, checkRules, dateLabel, dayStatus, hitsBookings, monthCells,

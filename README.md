@@ -1,49 +1,90 @@
-> **3b단계 안내 (2026-12-16)**: 모이면은 **일정을 먼저 확인하는 강사 섭외 플랫폼**으로 바뀌는 중입니다.
-> 아래 내용은 이전 **모집형** 서비스 설명이고, 여기 나오는 모집·결제 코드와 테스트(`test-ranked.cmd`, `mysql-it`, `workflow-it` 등)는 3a·3b단계에서 지웠습니다.
-> 여기서 가리키는 `docs/` 문서는 [`docs/보관/모집형/`](docs/보관/모집형/README.md)으로 옮겼습니다. 이 파일은 8단계에서 새 서비스 설명으로 다시 씁니다.
-> 지금 진행 상황: [단계별 결과](docs/강사섭외/05-단계별-결과.md)
+# 모이면 · 일정을 먼저 확인하는 강사 섭외 플랫폼
 
-# 모이면 · 모의 PG 연동 MVP (2026-11-24)
+기관·기업의 교육 담당자(섭외자)가 **강사의 비어 있는 시간을 먼저 보고** 섭외 요청을 보내는 서비스입니다.
+강사는 요일별 가능 시간과 외부 일정을 등록하고, 받은 요청을 수락하거나 거절합니다. 수락하면 강의가 확정되고, 같은 시간에 겹치는 다른 요청은 자동으로 마감됩니다.
 
-이번 버전은 별도 Node 모의 PG와 승인 후 신청 접수, 조회 보정·재시도·환불 워커를 포함합니다. 기존 DB는 **db/05_mock_pg.sql을 한 번** 적용하고 `docker compose -p moimyeon-mvp up -d --build mysql mock-pg`로 실행하세요. 기존 .env와 볼륨은 보존합니다. 전체 안내는 [모의 PG 구현과 실행](docs/모의PG_구현과_실행.md)을 먼저 읽어주세요.
+```
+섭외자: 분야·지역·날짜로 강사 찾기 → 강사 달력에서 가능한 시간 고르기(최대 3개) → 섭외 요청
+강사:   프로필·출강 지역 → 요일별 가능 시간 → 외부 일정 → 요청함에서 수락/거절
+수락:   확정 강의 1건 → 강사 달력에 기록 → 섭외자에게 강사 연락처 공개 → 겹치는 요청은 "자동 마감"
+기한:   48시간 안에 응답이 없으면 "만료" → 섭외자에게 "다른 강사 찾기" 안내
+```
 
-실제 결제·카드·강사 정산은 없습니다. 기존 55건에 결제 서비스 18건을 추가한 JUnit 73건, Node 프로토콜 6건, Java↔Node HTTP 6건을 확인했습니다. 새 MySQL 23회 검사는 실행 환경에서 별도 확인해야 합니다.
+- 무엇을 만들었는지: [MVP.md](MVP.md) · 구조 검토: [REVIEW.md](REVIEW.md) · 안 한 것과 한계: [미구현과 한계](docs/강사섭외/06-미구현과-한계.md)
+- 결정 기록: [docs/decisions](docs/decisions/000-결정-목록.md) · 단계별 결과와 수치: [05-단계별-결과](docs/강사섭외/05-단계별-결과.md)
+- 이전 모집형 서비스 문서: [docs/보관/모집형](docs/보관/모집형/README.md)
 
-아래 이전 안내 중 결제 관련 설명은 위 문서를 우선합니다.
+## 한 번에 실행하기 (Docker)
 
-# 모이면 · Spring Boot + React MVP
-동일 계정으로 강사와 수강생 역할을 사용합니다. 여러 일정 후보의 최소·최대 인원, 선호도, 자동 수강 확정 동의를 반영해 개설과 배정을 결정합니다.
+Docker Desktop만 있으면 됩니다.
 
-## 준비
-Java 21, Maven, Node.js 24, Docker Desktop을 사용합니다. backend/test-ranked.cmd의 순수 배정 테스트에는 JDK 21만 필요합니다. JUnit 테스트는 Maven이 필요하며 H2를 자동으로 사용합니다.
+1. 루트의 `.env.example`을 `.env`로 복사하고 `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`를 정합니다. (이미 `.env`가 있으면 그대로 씁니다.)
+2. 루트에서 실행합니다.
+   ```bash
+   docker compose up -d --build
+   ```
+3. 화면: http://localhost:8000 · API 문서: http://localhost:8080/swagger-ui.html
+4. 멈추기: `docker compose stop` (데이터는 볼륨에 남습니다. `down -v`는 데이터까지 지우니 쓰지 마세요.)
 
-## 로컬 실행
-1. 루트 .env.example을 .env로 복사하고 MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD를 설정합니다.
-2. 루트에서 docker compose -p moimyeon-mvp up -d mysql을 실행합니다.
-3. 기존 MySQL 볼륨은 db/04_consent_flow.sql을 Workbench에서 한 번 실행합니다. 기존 환경에 ranked 테이블이 없다면 먼저 db/02_ranked_mvp.sql을 적용합니다.
-4. backend 터미널의 PowerShell에서 $env:MOIMYEON_DB_PASSWORD = '실제 MYSQL_PASSWORD 값'을 지정하고 mvn spring-boot:run을 실행합니다. CMD에서는 set "MOIMYEON_DB_PASSWORD=실제값"을 사용합니다.
-5. frontend의 별도 터미널에서 npm.cmd install 후 npm.cmd run dev를 실행합니다.
-6. http://localhost:5173 에서 가입하고 내 정보에서 강사 소개를 등록합니다. 강사 공간에서 새 모집을 만듭니다.
+| 서비스 | 주소 | 설명 |
+|---|---|---|
+| frontend | 127.0.0.1:8000 | Vite로 빌드한 화면을 nginx가 내보내고 `/api`는 backend로 넘깁니다 |
+| backend | 127.0.0.1:8080 | Spring Boot (Java 21). 이미지 빌드 때 테스트는 돌리지 않습니다(아래 "테스트") |
+| mysql | 127.0.0.1:3307 | MySQL 8.4. **새 볼륨일 때만** `db/*.sql`을 순서대로 적용합니다 |
+| mock-pg | 127.0.0.1:9091 | 모의 결제 서버(지금 섭외 흐름에서는 쓰지 않음, 결정 008) |
 
-프런트·백엔드 종료는 각 터미널 Ctrl+C, MySQL 종료는 루트에서 docker compose -p moimyeon-mvp down입니다. 볼륨 삭제 옵션은 데이터도 삭제합니다.
+> **기존 DB 볼륨을 쓰는 경우**: MySQL 초기화 스크립트는 새 볼륨에서만 실행됩니다. 예전에 만든 볼륨(예: `-p moimyeon-mvp`)에는 `db/07_instructor_booking.sql`을 Workbench 등으로 한 번 실행해야 섭외 표가 생깁니다. `docker compose up`을 프로젝트 이름 없이 실행하면 폴더 이름으로 새 볼륨을 만듭니다.
+> 같은 포트(3307·9091·8080)를 쓰는 다른 모이면 폴더의 컨테이너가 켜져 있으면 먼저 멈춰 주세요.
 
-## 새 동의 흐름
-후보별 자동 확정 동의와 지망순위는 따로 저장합니다. 신청 시 모의 선결제 후, 확약으로 개설 가능한 조합을 우선 결정합니다. 추가 수락이 필요한 후보는 잠정 선택하며, 응답 기한 동안 자리를 예약합니다. 거절·만료는 해당 후보만 철회하고 다른 후보를 계속 검토합니다. 최종 개설 뒤에도 첫 수업 전날 18시까지 충원을 계속합니다. 기존 모집은 flow_version=1로 유지되며 새 등록은 2입니다.
+## 데모 데이터
+
+강사 1,000명(이름 붙은 강사 12명 + 무작위 988명), 섭외자 5명, 섭외 요청 9건(확정 3 · 자동 마감 1 · 거절 1 · 취소 1 · 응답 대기 3)을 넣습니다.
+계정·강사 일정은 SQL로 한 번에 넣고, 섭외 요청과 수락·거절·취소는 실제 API를 불러 만듭니다. 날짜는 실행한 날 기준(7일 뒤 이후 첫 월요일부터)입니다.
+
+```bash
+cd e2e && npm ci && cd ..          # 처음 한 번 (mysql2 를 빌려 씀)
+node db/seed-demo.mjs              # 무엇을 넣는지 보기
+node db/seed-demo.mjs --apply      # 넣기 (DB와 백엔드가 켜져 있어야 함, 다시 실행하면 건너뜀)
+node db/seed-demo.mjs --measure    # 강사 1,000명에서 HTTP 검색 응답 시간 재기
+```
+
+- 로그인: 강사 `inst01`~`inst12`, 섭외자 `org01`~`org05` 뒤에 `@booking.demo.moimyeon.invalid`. 비밀번호는 모두 `Moimyeon-demo-26!`(시연 전용).
+- 둘러보기 예: `org02`로 로그인 → "보낸 요청"에서 확정 강의와 강사 연락처 확인. `inst01`로 로그인 → "강사 공간"에서 달력과 요청함(자동 마감된 요청은 지난 요청 탭) 확인.
+- 만료·완료 상태는 시간이 지나야 생겨서 데모 데이터에는 없습니다. Visual E2E(B05)가 시계를 옮겨 확인합니다.
+
+## 개발 모드로 실행하기
+
+Java 21, Maven, Node.js 24가 필요합니다.
+
+1. DB만 띄우기: `docker compose up -d mysql mock-pg`
+2. 백엔드: `backend`에서 환경 변수 `MOIMYEON_DB_PASSWORD`에 `.env`의 `MYSQL_PASSWORD` 값을 넣고 `mvn spring-boot:run` (PowerShell: `$env:MOIMYEON_DB_PASSWORD = '값'`)
+3. 프런트: `frontend`에서 `npm install` → `npm run dev` → http://localhost:5173 (`/api`는 8080으로 넘어갑니다)
+
+섭외 정책 값(응답 기한 48시간, 희망 일정 최대 3개, 이동 여유 30분, 최소 3일 전 요청, 90일까지 공개, 만료 확인 30초 간격 등)은 `backend/src/main/resources/application.properties`의 `moimyeon.booking.*`에 있습니다.
 
 ## 테스트
-- 탐색용 시연 데이터는 `e2e` 폴더에서 `npm ci`를 실행한 뒤 프로젝트 루트에서 `node db/seed-demo.mjs --apply`로 추가합니다. 루트 `.env`의 `MYSQL_PASSWORD`와 로컬 MySQL(`127.0.0.1:3307/moimyeon`)의 앱 계정 SELECT·INSERT 권한이 필요합니다. DB에 `06_decision_notes.sql`까지 적용되어 있어야 합니다.
-- 시연 클래스 56개와 가상 강사·수강생이 추가됩니다. 데이터는 한 트랜잭션으로 저장하며 같은 시연 계정으로 다시 실행하면 중복 추가를 건너뜁니다. 시연 로그인은 `host07@demo.moimyeon.invalid` 또는 `student01@demo.moimyeon.invalid`, 비밀번호는 `Moimyeon-demo-26!`입니다.
-- 시연 신청의 모의 결제 상태는 화면 탐색용 스냅샷입니다. 결제 워커·PG 장부를 확인하는 시연은 별도 신규 신청이나 Visual E2E로 진행합니다.
-- backend에서 mvn test. 자동 동의·제안·환불·충원·동시성·롤백 서비스 검사 및 순수 배정 정책 회귀 검사를 수행합니다.
-- Windows PowerShell에서 .\test-ranked.cmd. 파일 시나리오와 전수 대조 400건을 실행합니다.
-- frontend에서 npm.cmd run build. 타입 검사와 배포용 번들을 확인합니다.
 
-구현 범위, 운영값, 예제와 남은 검증은 MVP.md, docs의 네 개정 문서에 있습니다. PG·실제 결제·외부 알림·강사 정산은 모의 또는 후속 범위입니다.
+| 무엇 | 명령 (폴더) | 마지막 결과 (2026-12-16) |
+|---|---|---|
+| 백엔드 단위 + 시나리오 (H2) | `mvn test` (`backend`) | 80건 통과 |
+| 백엔드 + MySQL 통합·동시성·부하 (Testcontainers, Docker 필요) | `mvn -B -Pbooking-mysql-it verify` (`backend`) | 단위 80 + IT 69건 통과 |
+| 프런트 계산 함수 | `npm test` (`frontend`) | 22건 통과 |
+| 프런트 타입 검사·빌드 | `npm run build` (`frontend`) | 통과 |
+| 모의 PG 서버 | `node --test` (`mock-pg`) | 6건 |
+| Visual E2E (실제 브라우저, 전용 DB) | `e2e` 폴더: `npm ci` → `npm run e2e:init`(처음 한 번) → `npm run e2e:up` → `node run.mjs --scenario=ALL` → `npm run e2e:down` | 11/11 통과 (계정 5 + 섭외 6) |
+| E2E DB 전체 불변식 (이중 확정 0 등) | `npm run e2e:metrics` (`e2e`) | 위반 0 |
 
-## 2026-11-19 복합 정책 검사
+- MySQL 테스트는 Docker가 없으면 실패합니다(건너뛰지 않습니다).
+- Visual E2E는 따로 띄우는 E2E 전용 DB(3308)·백엔드(18080)·화면(15173)을 씁니다. 개발 DB는 건드리지 않습니다. `--headless`를 붙이면 창 없이, 빼면 화면을 보면서 실행합니다. 시나리오 목록: `npm run e2e:list`.
+- 동시 수락 방식 비교, 강사 1,000명 검색, 스케줄러 처리 시간 같은 수치와 그 출처는 [05-단계별-결과의 8a·8b](docs/강사섭외/05-단계별-결과.md)에 있습니다.
 
-확정 유지 정책 비교와 추가 10개 검사는 docs/정책비교와_복합테스트.md를 참고하세요. 전체 55건 통과. backend에서 mvn test 또는 mvn "-Dtest=ConsentFlowTest" test로 실행합니다. 실제 MySQL 경쟁 검사는 미실행입니다.
+## 폴더
 
-## 실제 MySQL 통합·동시성 검사 (2026-11-24)
-
-Docker Desktop을 켜고 backend에서 `mvn -Pmysql-it verify`를 실행합니다. 임시 MySQL 8.4 컨테이너를 자동 생성하며 앱용 DB와 .env는 사용하지 않습니다. 기존 H2 55건과 별도의 MySQL 20회 검사를 수행합니다. 설치·로그 저장·실패 구분은 `docs/MySQL_통합테스트.md`를 참고하세요. Docker가 없을 때 MySQL 검사를 성공으로 생략하지 않습니다.
+| 폴더 | 내용 |
+|---|---|
+| `backend` | Spring Boot API. 섭외 핵심: `InstructorProfiles`·`InstructorSchedules`(강사·일정), `InstructorSearch`(찾기), `BookingRequests`(요청), `BookingResponses`(수락·거절), `BookingSweeper`(만료·완료), `InstructorLock`(강사 행 잠금) |
+| `frontend` | React + TypeScript. `Host.tsx`(강사 공간), `Client.tsx`(강사 찾기·요청) |
+| `db` | MySQL 스키마(`07_instructor_booking.sql`이 섭외 표), 데모 시드 |
+| `e2e` | Visual E2E (Playwright), 불변식 검사 스크립트 |
+| `mock-pg` | 모의 결제 서버(이전 서비스에서 남김) |
+| `docs` | 결정 기록, 단계별 결과, 보관 문서 |

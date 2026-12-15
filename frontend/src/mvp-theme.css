@@ -14,7 +14,6 @@ main.workspace-page input,main.workspace-page select,main.workspace-page textare
 main.workspace-page button{background:var(--accent);color:white;border:1px solid var(--accent);border-radius:8px;padding:8px 14px}
 main.workspace-page button.secondary{color:var(--accent);background:white}
 .card-title{display:block}
-.schedule-calendar{color:#30283b}
 footer{width:min(1240px,calc(100% - 40px));padding:24px 0}
 *::-webkit-scrollbar{display:none}
 *{scrollbar-width:none}
