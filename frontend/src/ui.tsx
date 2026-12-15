@@ -32,7 +32,8 @@ export function Problem({ error }: { error: unknown }) {
   return <div role="alert" className="problem">
     <p>{errorMessage(error)}</p>
     {conflicts.length > 0 && <ul>{conflicts.map((c, i) => <li key={i}>
-      {c.rank ? `${c.rank}순위 ` : ''}{c.startsAt && c.endsAt ? span(c.startsAt, c.endsAt) : ''}{c.reason ? ` — ${c.reason}` : ''}
+      {c.requestId && !c.startsAt ? <a href={`#/requests/${c.requestId}`}>응답을 기다리는 기존 요청 보기</a> : <>
+        {c.rank ? `${c.rank}순위 ` : ''}{c.startsAt && c.endsAt ? span(c.startsAt, c.endsAt) : ''}{c.reason ? ` — ${c.reason}` : ''}</>}
     </li>)}</ul>}
   </div>;
 }

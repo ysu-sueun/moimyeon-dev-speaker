@@ -5,12 +5,20 @@ import { api, ApiError, errorMessage } from './api.ts';
 import { Field, Form } from './ui.tsx';
 import { HostSpace } from './Host.tsx';
 import type { Account } from './Host.tsx';
+import { InstructorPage, Search, SentList, SentRequest } from './Client.tsx';
+import { parseQuery } from './client.ts';
 import './styles.css';
 import './atelier.css';
 import './mvp-theme.css';
 import './host.css';
+import './client.css';
 
-const currentPath = () => location.hash.slice(1) || '/';
+/** "#/instructors/5?date=…" → 경로 "/instructors/5", 조건 "date=…". */
+const currentRoute = () => {
+  const hash = location.hash.slice(1) || '/';
+  const at = hash.indexOf('?');
+  return at < 0 ? { path: hash, search: '' } : { path: hash.slice(0, at) || '/', search: hash.slice(at + 1) };
+};
 
 function Login({ onLogin }: { onLogin: (account: Account) => void }) {
   const [signup, setSignup] = useState(false);
@@ -55,16 +63,6 @@ function Profile({ account }: { account: Account }) {
   </>;
 }
 
-// 강사 찾기·섭외 요청(섭외자 화면)은 7b단계에서 만든다. 강사 화면은 7a(Host.tsx).
-function Home() {
-  return <section>
-    <h1>모이면 강사 섭외</h1>
-    <p>강사의 가능 일정을 먼저 확인하고, 가능한 시간에만 섭외를 요청하는 서비스입니다.</p>
-    <p role="status">강사 찾기와 섭외 요청 화면은 준비 중입니다.</p>
-    <p>강의를 하시나요? <a href="#/host/profile">강사 프로필을 등록</a>하고 가능 시간을 올려 두세요.</p>
-  </section>;
-}
-
 function Health() {
   const [message, setMessage] = useState('');
   return <><h1>모이면 개발환경</h1><button onClick={async () => {
@@ -78,11 +76,12 @@ function Health() {
 function App() {
   const [account, setAccount] = useState<Account | null>(null);
   const [ready, setReady] = useState(false);
-  const [path, setPath] = useState(currentPath);
+  const [route, setRoute] = useState(currentRoute);
+  const { path, search } = route;
   const [error, setError] = useState('');
 
   useEffect(() => {
-    function navigate() { setPath(currentPath()); setError(''); }
+    function navigate() { setRoute(currentRoute()); setError(''); }
     window.addEventListener('hashchange', navigate);
     let active = true;
     api<Account>('/me').then(
@@ -99,7 +98,11 @@ function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   let page: ReactNode = <p>페이지를 찾을 수 없습니다.</p>;
   if (!ready) page = <p role="status">불러오는 중…</p>;
-  else if (path === '/') page = <Home />;
+  else if (path === '/') page = <Search query={parseQuery(search)} />;
+  else if (/^\/instructors\/\d+$/.test(path)) page = <InstructorPage key={path} id={Number(path.split('/')[2])} query={parseQuery(search)} account={account} />;
+  else if (path === '/requests' && account) page = <SentList status={new URLSearchParams(search).get('status') ?? ''} />;
+  else if (/^\/requests\/\d+$/.test(path) && account) page = <SentRequest key={path} id={Number(path.split('/')[2])} />;
+  else if (path.startsWith('/requests')) page = <a href="#/login">로그인이 필요합니다.</a>;
   else if (path === '/health') page = <Health />;
   else if (path === '/login') page = account ? <a href="#/profile">내 정보로</a> : <Login onLogin={setAccount} />;
   else if (path === '/profile' && account) page = <Profile account={account} />;
@@ -117,7 +120,8 @@ function App() {
 
   return <><div className="atelier-topline">일정을 먼저 확인하는 강사 섭외, 모이면</div><header className="site-header"><a className="brand" href="#/">모이면</a>
     <nav aria-label="주 메뉴">
-      <a href="#/">홈</a>
+      <a href="#/" aria-current={path === '/' ? 'page' : undefined}>강사 찾기</a>
+      {account && <a href="#/requests" aria-current={path.startsWith('/requests') ? 'page' : undefined}>보낸 요청</a>}
       {account?.role === 'HOST' && <a href="#/host" aria-current={path.startsWith('/host') ? 'page' : undefined}>강사 공간</a>}
       {account && <a href="#/profile" aria-current={path==='/profile'?'page':undefined}>내 정보</a>}
       {account ? <button type="button" onClick={logout}>로그아웃</button> : <a href="#/login">로그인</a>}
