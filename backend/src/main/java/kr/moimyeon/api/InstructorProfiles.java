@@ -159,7 +159,7 @@ class InstructorProfiles {
         return v;
     }
 
-    private static String text(String value, int max, String label) {
+    static String text(String value, int max, String label) {
         if (value == null || value.isBlank()) throw bad(label + "을(를) 입력하세요.");
         String v = value.strip();
         if (v.length() > max) throw bad(label + "은(는) " + max + "자까지 입력할 수 있습니다.");

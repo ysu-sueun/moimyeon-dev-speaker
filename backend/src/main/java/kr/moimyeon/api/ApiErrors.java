@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
 /** 섭외 API 오류 응답: {"message": "...", "conflicts": [...]}. 화면은 message 를 그대로 보여 준다. */
-@RestControllerAdvice(assignableTypes = InstructorController.class)
+@RestControllerAdvice(assignableTypes = {InstructorController.class, BookingRequestController.class})
 class ApiErrors {
     /** 409 와 함께 "어느 일정이 왜" 안 되는지 돌려준다(요구서 6-1, 7장). */
     static final class Conflict extends RuntimeException {

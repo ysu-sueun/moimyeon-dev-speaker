@@ -32,12 +32,14 @@ CREATE TABLE booking_requests(id BIGINT AUTO_INCREMENT PRIMARY KEY, client_id BI
  CONSTRAINT ck_decline CHECK ((status = 'DECLINED') = (decline_reason IS NOT NULL)),
  CONSTRAINT uk_one_pending UNIQUE (client_id, instructor_id, pending_guard),
  CONSTRAINT uk_req_instructor UNIQUE (id, instructor_id), CONSTRAINT uk_req_parties UNIQUE (id, instructor_id, client_id),
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
  FOREIGN KEY (client_id) REFERENCES users(id), FOREIGN KEY (instructor_id) REFERENCES instructor_profiles(user_id));
 CREATE TABLE booking_request_slots(id BIGINT AUTO_INCREMENT PRIMARY KEY, request_id BIGINT NOT NULL, instructor_id BIGINT NOT NULL,
  preference_rank TINYINT NOT NULL CHECK (preference_rank >= 1), starts_at TIMESTAMP(6) NOT NULL, ends_at TIMESTAMP(6) NOT NULL,
  status VARCHAR(30) NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','SELECTED','RELEASED','CLOSED_BY_CONFLICT')),
  CONSTRAINT ck_slot_range CHECK (ends_at > starts_at), CONSTRAINT uk_slot_rank UNIQUE (request_id, preference_rank),
  CONSTRAINT uk_slot_request UNIQUE (id, request_id),
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
  FOREIGN KEY (request_id, instructor_id) REFERENCES booking_requests(id, instructor_id));
 CREATE TABLE bookings(id BIGINT AUTO_INCREMENT PRIMARY KEY, request_id BIGINT NOT NULL, slot_id BIGINT NOT NULL,
  instructor_id BIGINT NOT NULL, client_id BIGINT NOT NULL, starts_at TIMESTAMP(6) NOT NULL, ends_at TIMESTAMP(6) NOT NULL,
@@ -48,6 +50,7 @@ CREATE TABLE bookings(id BIGINT AUTO_INCREMENT PRIMARY KEY, request_id BIGINT NO
  CONSTRAINT uk_booking_request UNIQUE (request_id), CONSTRAINT uk_booking_slot UNIQUE (slot_id),
  CONSTRAINT uk_same_start UNIQUE (instructor_id, starts_at, active_guard),
  FOREIGN KEY (request_id, instructor_id, client_id) REFERENCES booking_requests(id, instructor_id, client_id),
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
  FOREIGN KEY (slot_id, request_id) REFERENCES booking_request_slots(id, request_id));
 CREATE TABLE booking_status_history(id BIGINT AUTO_INCREMENT PRIMARY KEY,
  entity_type VARCHAR(10) NOT NULL CHECK (entity_type IN ('REQUEST','SLOT','BOOKING')), entity_id BIGINT NOT NULL,
