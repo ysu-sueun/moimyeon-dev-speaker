@@ -1,65 +1,16 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, ApiError, errorMessage } from './api';
+import { api, ApiError, errorMessage } from './api.ts';
+import { Field, Form } from './ui.tsx';
+import { HostSpace } from './Host.tsx';
+import type { Account } from './Host.tsx';
 import './styles.css';
 import './atelier.css';
 import './mvp-theme.css';
+import './host.css';
 
-type Account = { id: number; name: string; email: string; role: string; hostBio: string | null };
 const currentPath = () => location.hash.slice(1) || '/';
-
-// refresh 값이 바뀌면 화면을 유지한 채 다시 조회합니다. 재조회 실패 시 기존 데이터를 그대로 둡니다.
-function Resource<T>({ path, refresh = 0, children }: {
-  path: string; refresh?: number; children: (data: T) => ReactNode;
-}) {
-  const [result, setResult] = useState<{ data: T; path: string } | { error: string }>();
-  useEffect(() => {
-    let active = true;
-    api<T>(path).then(
-      data => { if (active) setResult({ data, path }); },
-      error => {
-        if (active) setResult(previous => previous && 'data' in previous && previous.path === path ? previous : { error: errorMessage(error) });
-      },
-    );
-    return () => { active = false; };
-  }, [path, refresh]);
-  if (!result) return <p role="status">불러오는 중…</p>;
-  if ('error' in result) return <p role="alert">{result.error}</p>;
-  return children(result.data);
-}
-
-function Form({ children, action, label }: {
-  children: ReactNode; action: (data: FormData) => Promise<void>; label: string;
-}) {
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await action(new FormData(event.currentTarget));
-    } catch (problem) {
-      setError(errorMessage(problem));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <form onSubmit={submit}>{children}
-    {error && <p role="alert">{error}</p>}
-    <button disabled={busy}>{busy ? '처리 중…' : label}</button>
-  </form>;
-}
-
-function Field({ name, label, type = 'text', maxLength }: {
-  name: string; label: string; type?: string; maxLength?: number;
-}) {
-  return <label>{label}<input name={name} type={type} required maxLength={maxLength} /></label>;
-}
 
 function Login({ onLogin }: { onLogin: (account: Account) => void }) {
   const [signup, setSignup] = useState(false);
@@ -93,22 +44,24 @@ function Login({ onLogin }: { onLogin: (account: Account) => void }) {
   </>;
 }
 
-// 4단계: 옛 "강사로 등록"(소개 한 줄) API를 지웠다. 강사 프로필·가능 시간 입력 화면은 7a단계에서 만든다.
+// 7a: 역할 표시를 섭외 서비스 이름으로 바꿨다(USER = 섭외자, HOST = 강사, 결정 011).
 function Profile({ account }: { account: Account }) {
   return <>
     <h1>내 정보</h1>
-    <p>{account.name} · {account.email}</p>
-    <p>{account.role === 'HOST' ? '강사 · 다른 클래스 수강 가능' : '수강생'}</p>
-    <p role="status">강사 프로필 등록 화면은 준비 중입니다.</p>
+    <p>{account.name} · {account.email}{account.phone ? ` · ${account.phone}` : ''}</p>
+    {account.role === 'HOST'
+      ? <p>강사 · 섭외 요청도 보낼 수 있습니다. <a href="#/host">강사 공간으로</a></p>
+      : <p>섭외자 · 강의를 하신다면 <a href="#/host/profile">강사 프로필을 등록</a>하세요.</p>}
   </>;
 }
 
-// 3b: 모집형 화면(클래스 목록·상세·신청·강사 공간)을 지웠다. 강사 찾기는 7b, 강사 일정·요청함은 7a단계에서 만든다.
+// 강사 찾기·섭외 요청(섭외자 화면)은 7b단계에서 만든다. 강사 화면은 7a(Host.tsx).
 function Home() {
   return <section>
     <h1>모이면 강사 섭외</h1>
     <p>강사의 가능 일정을 먼저 확인하고, 가능한 시간에만 섭외를 요청하는 서비스입니다.</p>
     <p role="status">강사 찾기와 섭외 요청 화면은 준비 중입니다.</p>
+    <p>강의를 하시나요? <a href="#/host/profile">강사 프로필을 등록</a>하고 가능 시간을 올려 두세요.</p>
   </section>;
 }
 
@@ -151,6 +104,8 @@ function App() {
   else if (path === '/login') page = account ? <a href="#/profile">내 정보로</a> : <Login onLogin={setAccount} />;
   else if (path === '/profile' && account) page = <Profile account={account} />;
   else if (path === '/profile') page = <a href="#/login">로그인이 필요합니다.</a>;
+  else if ((path === '/host' || path.startsWith('/host/')) && account) page = <HostSpace account={account} path={path} onAccount={setAccount} />;
+  else if (path === '/host' || path.startsWith('/host/')) page = <a href="#/login">로그인이 필요합니다.</a>;
 
   async function logout() {
     try {
@@ -163,6 +118,7 @@ function App() {
   return <><div className="atelier-topline">일정을 먼저 확인하는 강사 섭외, 모이면</div><header className="site-header"><a className="brand" href="#/">모이면</a>
     <nav aria-label="주 메뉴">
       <a href="#/">홈</a>
+      {account?.role === 'HOST' && <a href="#/host" aria-current={path.startsWith('/host') ? 'page' : undefined}>강사 공간</a>}
       {account && <a href="#/profile" aria-current={path==='/profile'?'page':undefined}>내 정보</a>}
       {account ? <button type="button" onClick={logout}>로그아웃</button> : <a href="#/login">로그인</a>}
     </nav>

@@ -103,7 +103,8 @@ export default [
           await loginUI(t, actor, email);
           t.api('GET /me role', (await t.get(actor, '/me')).body?.role, 'USER');
           const page = await open(t, actor, '/profile');
-          t.ui('내 정보 화면 역할', await page.locator('main').textContent(), '수강생', 'includes');
+          // 7a: 역할 문구를 '수강생'에서 '섭외자'로 바꿨다(3b·4a 보고에서 예고). 검사 방식(포함 여부)은 그대로.
+          t.ui('내 정보 화면 역할', await page.locator('main').textContent(), '섭외자', 'includes');
           t.ui('헤더에 강사 공간 없음', (await headerState(page)).hostLink, false);
         });
       }

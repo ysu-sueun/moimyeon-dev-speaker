@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import {
   calendarDate, generateSchedule, sessionOn, validateSchedule, weekday, weekdays,
-} from './schedule';
-import type { ScheduleRule, Session, TimeRange } from './schedule';
+} from './schedule.ts';
+import type { ScheduleRule, Session, TimeRange } from './schedule.ts';
 
 export type ScheduleDraft = {
   rule: ScheduleRule;
@@ -22,7 +22,7 @@ export function newSchedule(): ScheduleDraft {
   };
 }
 
-function TimeField({ label, value, clock12, onChange }: {
+export function TimeField({ label, value, clock12, onChange }: {
   label: string; value: string; clock12: boolean; onChange: (value: string) => void;
 }) {
   const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -52,7 +52,7 @@ function TimeField({ label, value, clock12, onChange }: {
   </label>;
 }
 
-function TimeFields({ range, clock12, onChange }: {
+export function TimeFields({ range, clock12, onChange }: {
   range: TimeRange; clock12: boolean; onChange: (value: TimeRange) => void;
 }) {
   return <div className="schedule-times">

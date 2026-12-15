@@ -58,10 +58,10 @@ class AccountController {
     @GetMapping("/me")
     Account me(Principal principal) {
         return jdbc.sql("""
-                SELECT id, name, email, role, host_bio FROM users WHERE id = :id
+                SELECT id, name, email, phone, role FROM users WHERE id = :id
                 """).param("id", userId(principal))
                 .query((rs, row) -> new Account(rs.getLong("id"), rs.getString("name"),
-                        rs.getString("email"), rs.getString("role"), rs.getString("host_bio")))
+                        rs.getString("email"), rs.getString("phone"), rs.getString("role")))
                 .optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
@@ -79,5 +79,6 @@ class AccountController {
     }
 
     record Signup(String email, String password, String name, String phone) {}
-    record Account(long id, String name, String email, String role, String hostBio) {}
+    /** 7a: 옛 hostBio(결정 011, 더 쓰지 않음)를 빼고, 강사 프로필 연락처 기본값용 phone 을 넣었다. */
+    record Account(long id, String name, String email, String phone, String role) {}
 }
