@@ -1,9 +1,0 @@
-limit 2
-method POINTS
-band AM 1 1 2030-01-01T10:00 2030-01-01T11:00
-band PM 1 1 2030-01-01T11:00 2030-01-01T12:00
-band MIN 2 2 2030-01-01T12:00 2030-01-01T13:00
-apply student1 AM
-apply student2 PM
-apply student3 MIN
-expect POINTS opened=AM,PM student1=AM:1 student2=PM:1 student3=UNPLACED

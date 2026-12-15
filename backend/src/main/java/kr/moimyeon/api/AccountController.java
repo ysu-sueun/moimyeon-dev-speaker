@@ -3,7 +3,6 @@ package kr.moimyeon.api;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -80,22 +79,6 @@ class AccountController {
         return account;
     }
 
-    @GetMapping("/me/enrollments")
-    List<Enrollment> enrollments(Principal principal) {
-        return jdbc.sql("""
-                SELECT e.id, e.course_id, c.title, e.status, c.category, c.region, u.name,
-                       s.starts_at, COALESCE(e.cancelled_at,e.confirmed_at,e.created_at) AS activity_at
-                FROM enrollments e JOIN courses c ON c.id = e.course_id
-                JOIN users u ON u.id=c.host_id LEFT JOIN course_slots s ON s.id=e.confirmed_slot_id
-                WHERE e.user_id = :id ORDER BY e.id DESC LIMIT 50
-                """).param("id", userId(principal))
-                .query((rs, row) -> new Enrollment(rs.getLong("id"), rs.getLong("course_id"),
-                        rs.getString("title"), rs.getString("status"), rs.getString("category"),
-                        rs.getString("region"), rs.getString("name"),
-                        rs.getObject("starts_at", java.time.LocalDateTime.class),
-                        rs.getObject("activity_at", java.time.LocalDateTime.class))).list();
-    }
-
     static long userId(Principal principal) {
         return Long.parseLong(principal.getName());
     }
@@ -110,7 +93,4 @@ class AccountController {
     record Signup(String email, String password, String name, String phone) {}
     record HostProfile(String bio) {}
     record Account(long id, String name, String email, String role, String hostBio) {}
-    record Enrollment(long id, long courseId, String title, String status, String category,
-                      String region, String hostName, java.time.LocalDateTime startsAt,
-                      java.time.LocalDateTime activityAt) {}
 }

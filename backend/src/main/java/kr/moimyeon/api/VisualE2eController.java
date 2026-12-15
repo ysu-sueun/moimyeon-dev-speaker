@@ -20,7 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Visual E2E control API (time injection and immediate worker runs). Exists only with the
  * {@code visual-e2e} profile AND {@code moimyeon.e2e.control-enabled=true}; see {@link VisualE2eConfig}.
- * It only calls the same scheduler and payment worker entry points that already run on a timer.
+ * 3a단계에서 모집 스케줄러(/scheduler/sweep)와 결제 워커(/pg/pump) 호출을 뺐다(결정 002, 008).
+ * 섭외 응답 기한 만료·강의 완료 스케줄러가 생기는 6b단계에서 /scheduler/sweep 을 다시 연결한다.
  */
 @RestController
 @RequestMapping("/api/dev-e2e")
@@ -28,18 +29,14 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(name = "moimyeon.e2e.control-enabled", havingValue = "true")
 class VisualE2eController {
     private final VisualE2eConfig.MutableClock clock;
-    private final RankedScheduler scheduler;
-    private final PaymentFlow payments;
     private final JdbcClient jdbc;
     private final DataSource dataSource;
     private final String allowedSchema;
 
-    VisualE2eController(VisualE2eConfig.MutableClock clock, RankedScheduler scheduler, PaymentFlow payments,
+    VisualE2eController(VisualE2eConfig.MutableClock clock,
             JdbcClient jdbc, DataSource dataSource,
             @Value("${moimyeon.e2e.reset-schema:moimyeon_e2e}") String allowedSchema) {
         this.clock = clock;
-        this.scheduler = scheduler;
-        this.payments = payments;
         this.jdbc = jdbc;
         this.dataSource = dataSource;
         this.allowedSchema = allowedSchema;
@@ -48,7 +45,6 @@ class VisualE2eController {
     record ClockView(LocalDateTime now, boolean frozen, String zone) {}
     record SetClock(LocalDateTime at, Boolean frozen) {}
     record Advance(Long seconds, Long minutes, Long hours) {}
-    record Pump(Integer rounds, Long advanceSeconds) {}
 
     private ClockView view() { return new ClockView(clock.now(), clock.frozen(), "Asia/Seoul"); }
 
@@ -83,31 +79,6 @@ class VisualE2eController {
     ClockView reset() {
         clock.reset();
         return view();
-    }
-
-    /** Runs the same sweep the 15-second scheduler runs: decisions, offer expiry, refill, payment deadlines. */
-    @PostMapping("/scheduler/sweep")
-    ClockView sweep() {
-        scheduler.sweep();
-        return view();
-    }
-
-    /** Runs the payment/refund worker {@code rounds} times (one queued request per round, as the timer does). */
-    @PostMapping("/pg/pump")
-    Map<String, Object> pump(@RequestBody(required = false) Pump input) {
-        int rounds = input == null || input.rounds() == null ? 1 : input.rounds();
-        long step = input == null ? 0 : nz(input.advanceSeconds());
-        if (rounds < 1 || rounds > 1000 || step < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "rounds 1..1000, advanceSeconds >= 0");
-        int processed = 0;
-        for (int i = 0; i < rounds; i++) {
-            if (payments.tick()) processed++;
-            if (step > 0) clock.advance(Duration.ofSeconds(step));
-        }
-        var result = new LinkedHashMap<String, Object>();
-        result.put("rounds", rounds);
-        result.put("processed", processed);
-        result.put("clock", view());
-        return result;
     }
 
     /** Deletes rows only when connected to the dedicated E2E schema. Table structure is kept. */
