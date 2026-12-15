@@ -15,7 +15,6 @@ export class Control {
   set(at, frozen = true) { return this.call('POST', '/clock/set', { at, frozen }); }
   advance({ seconds = 0, minutes = 0, hours = 0 }) { return this.call('POST', '/clock/advance', { seconds, minutes, hours }); }
   resetClock() { return this.call('POST', '/clock/reset'); }
-  sweep() { return this.call('POST', '/scheduler/sweep'); }
-  pump(rounds = 1, advanceSeconds = 0) { return this.call('POST', '/pg/pump', { rounds, advanceSeconds }); }
+  // 3a: /scheduler/sweep and /pg/pump were removed. The booking sweep returns in step 6b.
   resetData() { return this.call('POST', '/reset'); }
 }

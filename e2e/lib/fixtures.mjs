@@ -1,5 +1,5 @@
-// Test data built through the real HTTP API (signup, login, host profile, class registration).
-// The visible "first time" flows (signup form, host form, class form) are exercised by their own scenarios.
+// Test data built through the real HTTP API (signup, login, host profile).
+// The visible "first time" flows (signup form, host form) are exercised by their own scenarios.
 import { loginUI } from './ui.mjs';
 
 let phoneSeq = 0;
@@ -19,21 +19,4 @@ export async function account(t, key, label, { host = false, name } = {}) {
   }
   actor.email = email;
   return actor;
-}
-
-/** Registers a class as the host through POST /api/host/ranked-courses (the same call the form makes). */
-export async function createCourse(t, host, { title, price = 50000, closesAt, maxOpen = 1, method = 'POINTS', category = 'DIY',
-  region = '서울 성동구', address = 'E2E 상세주소 7층', description = 'E2E 시나리오 클래스', candidates }) {
-  const draft = { title, description, category, region, address, price, closesAt, maxOpen, method,
-    candidates: candidates.map(c => ({ label: c.label, minimum: c.minimum, capacity: c.capacity,
-      sessions: c.sessions.map(s => ({ startsAt: s.start ?? s.startsAt, endsAt: s.end ?? s.endsAt })) })) };
-  const result = await t.http(host, 'POST', '/host/ranked-courses', draft);
-  if (result.status !== 201) throw new Error(`클래스 등록 실패 HTTP ${result.status} ${JSON.stringify(result.body)}`);
-  return t.trackCourse(result.body.id);
-}
-
-/** Slot ids by label from the public ranked view. */
-export async function slotIds(t, actor, courseId) {
-  const view = await t.get(actor, `/courses/${courseId}/ranked`);
-  return Object.fromEntries(view.body.candidates.map(c => [c.candidate.label, c.candidate.id]));
 }

@@ -71,7 +71,7 @@ async function up() {
   if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0)
     throw new Error('Docker가 실행 중이 아닙니다. Docker Desktop을 먼저 켜 주세요.');
   fs.mkdirSync(path.join(DATA_DIR, 'mock-pg'), { recursive: true });
-  console.log('1) 테스트 전용 MySQL·mock-pg 컨테이너 (moimyeon-e2e-8 프로젝트)');
+  console.log('1) 테스트 전용 MySQL·mock-pg 컨테이너 (moimyeon-e2e-gangsa 프로젝트)');
   const services = config.dbMode === 'shared' ? ['mock-pg-e2e'] : ['mysql-e2e', 'mock-pg-e2e'];
   run('docker', [...compose, 'up', '-d', '--wait', ...services]);
 

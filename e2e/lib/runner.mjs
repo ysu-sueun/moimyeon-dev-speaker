@@ -6,7 +6,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { chromium } from 'playwright';
 import { Control } from './control.mjs';
-import { Db, ledger } from './db.mjs';
+import { Db } from './db.mjs';
 import { E2E_DIR } from './config.mjs';
 import { HUD_SCRIPT } from './hud.mjs';
 
@@ -142,7 +142,6 @@ export class ScenarioContext {
   constructor(runner, def, index, total) {
     this.runner = runner; this.def = def; this.id = def.id; this.actors = [];
     this.index = index; this.total = total;
-    this.courses = new Set();
     this.result = { id: def.id, group: def.group, name: def.name, status: 'RUN', checks: [], steps: [], error: null,
       started: new Date().toISOString() };
     this.stepNo = 0;
@@ -150,8 +149,6 @@ export class ScenarioContext {
   }
   get password() { return this.runner.password; }
   email(role) { return `${this.id.toLowerCase()}-${role}-${this.runner.runId}@e2e.test`.replace(/[^a-z0-9@.\-]/g, '-'); }
-  ledger() { return ledger(); }
-  trackCourse(id) { this.courses.add(Number(id)); return Number(id); }
 
   setHud(fields) {
     Object.assign(this.runner.hud, {
@@ -184,30 +181,19 @@ export class ScenarioContext {
     if (this.result.status !== 'PASS') await this.preserveFailure(failed);
   }
 
-  /** Saves screenshots, recent API traffic, DB rows and the PG ledger for every actor of a failed scenario. */
+  /** Saves screenshots and recent API traffic for every actor of a failed scenario. */
   async preserveFailure(failed) {
     const dir = path.join(this.runner.resultDir, this.id);
     fs.mkdirSync(dir, { recursive: true });
     for (const a of this.actors) await a.page.screenshot({ path: path.join(dir, `${a.key}.png`), fullPage: true }).catch(() => {});
-    const db = {};
-    for (const id of this.courses) {
-      db[id] = { course: await this.db.course(id).catch(e => String(e)), students: {} };
-      for (const a of this.actors) if (a.email) db[id].students[a.label] = await this.db.student(id, a.email).catch(e => String(e));
-    }
     const failure = { scenario: this.id, name: this.def.name, failedChecks: failed, error: this.result.error,
       incomplete: this.result.incomplete, steps: this.result.steps, clock: this.runner.clockState,
-      relatedFiles: this.def.files ?? [], network: Object.fromEntries(this.actors.map(a => [a.label, a.net.slice(-40)])),
-      db, ledger: this.ledgerFor(db) };
+      relatedFiles: this.def.files ?? [], network: Object.fromEntries(this.actors.map(a => [a.label, a.net.slice(-40)])) };
     fs.writeFileSync(path.join(dir, 'failure.json'), JSON.stringify(failure, null, 2));
-    console.log(`  ↳ 실패 기록: e2e/results/${this.runner.runId}/${this.id}/ (스크린샷·API 요청/응답·DB 행·PG 장부)`);
+    console.log(`  ↳ 실패 기록: e2e/results/${this.runner.runId}/${this.id}/ (스크린샷·API 요청/응답)`);
     for (const c of failed.slice(0, 6)) console.log(`     ✘ ${c.layer} ${c.label}: 기대 ${c.expected} / 실제 ${c.actual}`);
     if (this.def.files?.length) console.log(`     관련 파일: ${this.def.files.join(', ')}`);
   }
-  ledgerFor(db) {
-    const ids = new Set(Object.values(db).flatMap(c => Object.values(c.students ?? {}).flatMap(s => s?.checkouts?.map(x => x.id) ?? [])));
-    return Object.fromEntries(Object.entries(this.ledger()).filter(([id]) => ids.has(id)));
-  }
-
   // ---------- actors ----------
   async actor(key, label, { email } = {}) {
     const r = this.runner;
@@ -291,33 +277,10 @@ export class ScenarioContext {
   }
 
   // ---------- control API ----------
-  async setClock(at, { sweep = false } = {}) {
+  async setClock(at) {
     await this.runner.applyClock(await this.control.set(at, true));
-    if (sweep) await this.sweep();
   }
   async advance(amount) { await this.runner.applyClock(await this.control.advance(amount)); }
-  async sweep() {
-    // Sweep decides at most 20 due classes per run; repeat until this scenario's classes that are due are decided.
-    for (let i = 0; i < 10; i++) {
-      await this.runner.applyClock(await this.control.sweep());
-      const pending = await this.db.value(`SELECT COUNT(*) FROM ranked_recruitments WHERE decided_at IS NULL AND closes_at<=?
-        AND course_id IN (${[...this.courses].join(',') || 0})`, [this.runner.clockState.now.slice(0, 19).replace('T', ' ')]);
-      if (!Number(pending)) break;
-    }
-  }
-  async pump(rounds = 1, advanceSeconds = 0) {
-    const result = await this.control.pump(rounds, advanceSeconds);
-    await this.runner.applyClock(result);
-    return result;
-  }
-  /** Leaves only this scenario's payment requests in the worker queue (older runs' leftovers are drained first). */
-  async isolateQueue() {
-    const due = await this.db.value(`SELECT COUNT(*) FROM gateway_checkouts WHERE state IN ('PENDING','UNKNOWN','PAID','REFUND_PENDING')`);
-    if (!Number(due)) return;
-    await this.control.set('2099-12-31T00:00:00', true);
-    for (let i = 0; i < 300; i++) if (!(await this.control.pump(1)).processed) break;
-  }
-
   // ---------- real HTTP as an actor (same cookies as its browser window, CSRF included) ----------
   async http(actor, method, apiPath, body, { form = false } = {}) {
     const request = actor.context.request;

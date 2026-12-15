@@ -5,28 +5,8 @@ import { api, ApiError, errorMessage } from './api';
 import './styles.css';
 import './atelier.css';
 import './mvp-theme.css';
-import { Catalog } from './Catalog';
-import { CoursePresentation } from './CoursePresentation';
-import './detail-theme.css';
-import { RankedCreate, RankedPanel } from './ranked';
-import { courseFilters, HostMetrics, HostTable, MyRequests } from './Workspace';
-import type { Enrollment, HostCount, HostCourse } from './Workspace';
 
 type Account = { id: number; name: string; email: string; role: string; hostBio: string | null };
-type Course = { id: number; title: string; region: string; price: number; status: string };
-type Detail = {
-  course: Course; description: string; minCapacity: number; maxCapacity: number;
-  ranked: boolean; owned: boolean; myEnrollment: string | null; addressDetail: string | null; category?: string; hostName?: string;
-  slots: { id: number; startsAt: string; decisionAt: string; activeCount: number; status: string }[];
-};
-
-const statuses: Record<string, string> = {
-  RECRUITING: '모집 중', CONFIRMED: '확정', CANCELLED: '취소',
-  COMPLETED: '완료', OPEN: '신청 가능', AWAITING_HOST: '강사 결정 대기',
-  CLOSED: '마감', PENDING: '신청 대기', RELEASED: '신청 해제',
-  PAYMENT_FAILED: '결제 실패', NO_SHOW: '미참석',
-};
-const status = (value: string) => statuses[value] ?? value;
 const currentPath = () => location.hash.slice(1) || '/';
 
 // refresh 값이 바뀌면 화면을 유지한 채 다시 조회합니다. 재조회 실패 시 기존 데이터를 그대로 둡니다.
@@ -130,48 +110,13 @@ function Profile({ account, onChange }: { account: Account; onChange: (a: Accoun
   </>;
 }
 
-function HostWorkspace() {
-  const [cursors,setCursors]=useState<number[]>([]);
-  const [query,setQuery]=useState('');
-  const [filter,setFilter]=useState('');
-  const params=new URLSearchParams({q:query.trim(),status:filter});
-  const before=cursors.at(-1);
-  if(before)params.set('before',String(before));
-  const path='/host/courses?'+params.toString();
-  return <div className="service-workspace">
-    <div className="service-heading"><div><h1>강사 공간</h1><p>클래스별 모집 일정과 신청 현황을 관리하세요.</p></div><a className="workspace-link primary-link" href="#/host/new">클래스 등록</a></div>
-    <Resource<HostCount[]> path="/host/course-counts">{counts=><HostMetrics counts={counts}/>}</Resource>
-    <section className="service-panel" aria-labelledby="host-list-title">
-      <div className="service-panel-title host-list-title">
-        <h2 id="host-list-title">내 클래스</h2>
-        <input type="search" aria-label="내 클래스명 검색" placeholder="클래스명 검색" value={query} onChange={event=>{setQuery(event.target.value);setCursors([]);}}/>
-      </div>
-      <div className="workspace-filters" role="group" aria-label="클래스 모집 상태 필터">{courseFilters.map(({key,label})=>
-        <button type="button" key={key} aria-pressed={filter===key} onClick={()=>{setFilter(key);setCursors([]);}}>{label}</button>
-      )}</div>
-      <Resource<HostCourse[]> key={path} path={path}>{courses=><>
-        <HostTable courses={courses}/>
-        {(cursors.length>0||courses.length===20)&&<nav className="host-pager" aria-label="내 클래스 페이지">
-          {cursors.length>0&&<button type="button" onClick={()=>setCursors(previous=>previous.slice(0,-1))}>이전</button>}
-          {courses.length===20&&<button type="button" onClick={()=>setCursors(previous=>[...previous,courses[19].id])}>다음</button>}
-        </nav>}
-      </>}</Resource>
-    </section>
-  </div>;
-}
-
-function CourseDetail({ id, account, host }: { id: string; account: Account | null; host: boolean }) {
-  const path = (host ? '/host/courses/' : '/courses/') + id;
-  const [version, setVersion] = useState(0);
-  return <Resource<Detail> key={path + ':' + (account?.id ?? 'guest')} path={path} refresh={version}>{detail => <>
-    <CoursePresentation data={{...detail.course,description:detail.description,minCapacity:detail.minCapacity,maxCapacity:detail.maxCapacity,addressDetail:detail.addressDetail,category:detail.category,hostName:detail.hostName}}
-      panel={detail.ranked ? <RankedPanel id={id} owner={detail.owned} loggedIn={!!account} price={detail.course.price} onStatusChange={() => setVersion(value => value + 1)} /> : <section className="booking-panel"><h2>날짜 후보 · 한국 시각</h2><ul className="cards">{detail.slots.map(slot => <li key={slot.id}>{slot.startsAt.replace('T',' ')} · {slot.activeCount}명 · {status(slot.status)}{host && <p>판정 시각 · {slot.decisionAt.replace('T',' ')}</p>}</li>)}</ul></section>} />
-    <div className="detail-return">{host ? <a href="#/host">강사 공간으로</a>
-      : detail.owned ? <a className="button" href={`#/host/courses/${id}`}>내 클래스 관리</a>
-      : detail.myEnrollment ? <a href="#/mine">내 신청 보기 · {status(detail.myEnrollment)}</a>
-      : !account ? <a href="#/login">로그인</a>
-      : detail.ranked ? null : <p>기존 형식으로 등록된 클래스입니다.</p>}</div>
-  </>}</Resource>;
+// 3b: 모집형 화면(클래스 목록·상세·신청·강사 공간)을 지웠다. 강사 찾기는 7b, 강사 일정·요청함은 7a단계에서 만든다.
+function Home() {
+  return <section>
+    <h1>모이면 강사 섭외</h1>
+    <p>강사의 가능 일정을 먼저 확인하고, 가능한 시간에만 섭외를 요청하는 서비스입니다.</p>
+    <p role="status">강사 찾기와 섭외 요청 화면은 준비 중입니다.</p>
+  </section>;
 }
 
 function Health() {
@@ -206,23 +151,13 @@ function App() {
   }, []);
 
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
-  const host = account?.role === 'HOST';
-  const detail = /^\/(host\/)?courses\/(\d+)$/.exec(path);
   let page: ReactNode = <p>페이지를 찾을 수 없습니다.</p>;
   if (!ready) page = <p role="status">불러오는 중…</p>;
-  else if (path === '/') page = <Catalog />;
+  else if (path === '/') page = <Home />;
   else if (path === '/health') page = <Health />;
   else if (path === '/login') page = account ? <a href="#/profile">내 정보로</a> : <Login onLogin={setAccount} />;
   else if (path === '/profile' && account) page = <Profile account={account} onChange={setAccount} />;
-  else if (path === '/mine' && account) page = <Resource<Enrollment[]> key={account.id} path="/me/ranked-applications">{ranked=>
-    <Resource<Enrollment[]> path="/me/enrollments">{legacy=><MyRequests ranked={ranked} legacy={legacy}/>}</Resource>
-  }</Resource>;
-  else if (path === '/host' && host) page = <HostWorkspace key={account.id}/>;
-  else if (path === '/host/new' && host) page = <RankedCreate />;
-  else if (detail && (!detail[1] || host)) page = <CourseDetail id={detail[2]} account={account} host={!!detail[1]} />;
-  else if (path.startsWith('/host') || path === '/mine' || path === '/profile') {
-    page = account ? <a href="#/profile">강사 등록은 내 정보에서 할 수 있습니다.</a> : <a href="#/login">로그인이 필요합니다.</a>;
-  }
+  else if (path === '/profile') page = <a href="#/login">로그인이 필요합니다.</a>;
 
   async function logout() {
     try {
@@ -232,14 +167,13 @@ function App() {
     } catch (issue) { setError(errorMessage(issue)); }
   }
 
-  return <><div className="atelier-topline">취향을 발견하는 시간, 모이면 아틀리에</div><header className="site-header"><a className="brand" href="#/">모이면 <span className="brand-sub">atelier</span></a>
+  return <><div className="atelier-topline">일정을 먼저 확인하는 강사 섭외, 모이면</div><header className="site-header"><a className="brand" href="#/">모이면</a>
     <nav aria-label="주 메뉴">
-      <a href="#/">클래스</a>
-      {account && <><a href="#/mine" aria-current={path==='/mine'?'page':undefined}>내 신청</a><a href="#/profile">내 정보</a></>}
-      {host && <a href="#/host" aria-current={path.startsWith('/host')?'page':undefined}>강사 공간</a>}
+      <a href="#/">홈</a>
+      {account && <a href="#/profile" aria-current={path==='/profile'?'page':undefined}>내 정보</a>}
       {account ? <button type="button" onClick={logout}>로그아웃</button> : <a href="#/login">로그인</a>}
     </nav>
-  </header><main className={path==='/'?'catalog-main':(path==='/mine'&&account||path==='/host'&&host)?'service-main':'workspace-page'}>{error && <p role="alert">{error}</p>}{page}</main>
+  </header><main className="workspace-page">{error && <p role="alert">{error}</p>}{page}</main>
     <footer><a href="#/health">개발환경 연결 확인</a></footer></>;
 }
 

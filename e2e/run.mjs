@@ -1,8 +1,7 @@
 // Visual E2E runner CLI.
 //   npm run e2e:visual -- --scenario=ALL --slow=400
-//   npm run e2e:visual -- --scenario=PG --step
-//   npm run e2e:visual -- --scenario=W03,F03 --slow=800
-// Options: --scenario=ALL|AUTH|COURSE|PG|WORKFLOW|W|F|<ID,...>  --slow=<ms>  --step  --headless  --keep-open
+//   npm run e2e:visual -- --scenario=A01,A09 --step
+// Options: --scenario=ALL|AUTH|<ID,...>  --slow=<ms>  --step  --headless  --keep-open
 //          --no-pause-on-fail  --reset  --methods=FILE|POINTS,LEXICOGRAPHIC  --list  --close  --allow-shared
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,9 +13,10 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
   const [k, ...v] = a.replace(/^--/, '').split('=');
   return [k, v.length ? v.join('=') : true];
 }));
-const GROUPS = { AUTH: 'AUTH', G1: 'AUTH', COURSE: 'COURSE', G2: 'COURSE', PG: 'PG', PG_ERRORS: 'PG', G3: 'PG', WORKFLOW: 'WORKFLOW', G4: 'WORKFLOW' };
+// 3b: g2-course, g3-pg, g4-workflow (recruitment, payment, workflow) were removed. Booking scenarios are added in step 8.
+const GROUPS = { AUTH: 'AUTH', G1: 'AUTH' };
 
-const modules = ['g1-auth', 'g2-course', 'g3-pg', 'g4-workflow'];
+const modules = ['g1-auth'];
 const all = [];
 for (const name of modules) {
   const mod = await import(`./scenarios/${name}.mjs`);
@@ -29,8 +29,7 @@ if (args.list) {
 }
 
 const wanted = String(args.scenario ?? 'ALL').toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
-const selected = all.filter(s => wanted.some(w => w === 'ALL' || GROUPS[w] === s.group || w === s.id.toUpperCase()
-  || (w === 'W' && /^W\d/.test(s.id)) || (w === 'F' && /^F\d/.test(s.id))));
+const selected = all.filter(s => wanted.some(w => w === 'ALL' || GROUPS[w] === s.group || w === s.id.toUpperCase()));
 if (!selected.length) { console.error('선택된 시나리오가 없습니다. --list로 ID를 확인하세요.'); process.exit(2); }
 
 const config = loadConfig();

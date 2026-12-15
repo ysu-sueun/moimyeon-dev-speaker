@@ -1,6 +1,8 @@
 # Visual E2E only. Separate Compose project, container, port, volume and schema from the dev stack
 # (moimyeon-mvp / 3307 / moimyeon). Passwords and tokens come from e2e/.env.e2e (npm run e2e:init).
-name: moimyeon-e2e-8
+# gangsa: own project name (and so its own volume). The moimyeon-e2e-8 volume was initialised before 07 existed
+# and belongs to the dev-8 copy; it is left untouched.
+name: moimyeon-e2e-gangsa
 
 services:
   mysql-e2e:
@@ -25,6 +27,7 @@ services:
       - ../db/04_consent_flow.sql:/docker-entrypoint-initdb.d/04-consent.sql:ro
       - ../db/05_mock_pg.sql:/docker-entrypoint-initdb.d/05-mock-pg.sql:ro
       - ../db/06_decision_notes.sql:/docker-entrypoint-initdb.d/06-decision-notes.sql:ro
+      - ../db/07_instructor_booking.sql:/docker-entrypoint-initdb.d/07-instructor-booking.sql:ro
 
   mock-pg-e2e:
     # Same server.mjs as the dev mock-pg (mounted read-only, not copied), same base image as mock-pg/Dockerfile.

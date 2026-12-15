@@ -1,11 +1,8 @@
 // Group 1: accounts, sessions, roles and permissions, CSRF, and who may see the detailed address.
-import { account, createCourse } from '../lib/fixtures.mjs';
-import { CREATE_HEADING, applyUI, cancelUI, loginUI, logoutUI, open, openCourse, readPanel, signupUI } from '../lib/ui.mjs';
+import { account } from '../lib/fixtures.mjs';
+import { loginUI, logoutUI, open, signupUI } from '../lib/ui.mjs';
 
 const ACCOUNT = ['backend/src/main/java/kr/moimyeon/api/AccountController.java', 'backend/src/main/java/kr/moimyeon/api/SecurityConfig.java', 'frontend/src/main.tsx (Login)'];
-const COURSE = ['backend/src/main/java/kr/moimyeon/api/CourseController.java', 'backend/src/main/java/kr/moimyeon/api/RankedRecruitment.java (requireHost)'];
-const day = (d, h) => `2030-01-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00`;
-const oneBand = (label = 'A', minimum = 1, capacity = 2) => [{ label, minimum, capacity, sessions: [{ start: day(10, 10), end: day(10, 11) }] }];
 let seq = 0;
 const phone = () => `010-7${String(seq++ % 1000).padStart(3, '0')}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
 
@@ -112,120 +109,8 @@ export default [
       }
     },
   },
-  {
-    id: 'A05', group: 'AUTH', name: '일반 회원(USER)의 강사 화면·API 접근 차단 403', files: [...COURSE, 'frontend/src/main.tsx (router)'],
-    async run(t) {
-      await t.setClock(day(1, 9));
-      const user = await t.step('일반 회원 가입·로그인', { expect: 'USER' }, () => account(t, 'user', '일반 회원'));
-      const title = `[A05] 권한 없는 등록 ${t.runner.runId}`;
-      await t.step('주소창에 #/host/new 직접 입력', { expect: '등록 화면 대신 안내 링크', kind: 'error', actor: user }, async () => {
-        const page = await open(t, user, '/host/new');
-        t.ui('등록 폼 미노출', await page.getByRole('heading', { name: CREATE_HEADING }).count(), 0);
-        t.ui('강사 등록 안내', await page.locator('main').textContent(), '강사 등록은 내 정보에서 할 수 있습니다.', 'includes');
-        t.ui('헤더 강사 공간 링크 없음', (await headerState(page)).hostLink, false);
-      });
-      await t.step('강사 API 직접 호출(목록·일정 점검·등록)', { expect: '모두 403', kind: 'error', actor: user }, async () => {
-        t.api('GET /host/courses', (await t.get(user, '/host/courses')).status, 403);
-        const draft = { title, description: 'x', category: 'DIY', region: '서울', address: '비공개', price: 1000, closesAt: day(1, 10),
-          maxOpen: 1, method: 'POINTS', candidates: oneBand().map(c => ({ ...c, sessions: c.sessions.map(s => ({ startsAt: s.start, endsAt: s.end })) })) };
-        t.api('POST /host/ranked-courses/schedule-check', (await t.post(user, '/host/ranked-courses/schedule-check', draft)).status, 403);
-        const r = await t.post(user, '/host/ranked-courses', draft);
-        t.api('POST /host/ranked-courses', [r.status, r.body?.message], [403, '이 기능을 사용할 권한이 없습니다.']);
-        t.dbCheck('courses 행 생성 안 됨', Number(await t.db.value('SELECT COUNT(*) FROM courses WHERE title=?', [title])), 0);
-      });
-    },
-  },
-  {
-    id: 'A06', group: 'AUTH', name: '다른 강사의 클래스: 관리 화면 404, 판정 실행 거부', files: [...COURSE, 'backend/src/main/java/kr/moimyeon/api/ConsentRecruitment.java (decide)'],
-    async run(t) {
-      await t.isolateQueue();
-      await t.setClock(day(1, 9));
-      const owner = await t.step('강사 A 준비', { expect: '강사' }, () => account(t, 'hosta', '강사 A', { host: true }));
-      const other = await t.step('강사 B 준비', { expect: '강사' }, () => account(t, 'hostb', '강사 B', { host: true }));
-      const course = await t.step('강사 A가 클래스 등록', { expect: '201', actor: owner }, () =>
-        createCourse(t, owner, { title: `[A06] 강사 A 클래스`, closesAt: day(1, 10), candidates: oneBand() }));
-      await t.step('강사 B가 #/host/courses/{id} 직접 접근', { expect: '404 안내', kind: 'error', actor: other }, async () => {
-        const page = await open(t, other, `/host/courses/${course}`);
-        await page.getByRole('alert').first().waitFor();
-        t.ui('화면 오류 문구', await page.getByRole('alert').first().textContent(), '요청한 클래스를 찾을 수 없습니다.');
-        t.api('GET /host/courses/{id} (강사 B)', (await t.get(other, `/host/courses/${course}`)).status, 404);
-        const mine = await t.get(owner, `/host/courses/${course}`);
-        t.api('GET /host/courses/{id} (강사 A, 소유자)', [mine.status, mine.body?.addressDetail], [200, 'E2E 상세주소 7층']);
-      });
-      await t.step('마감 후 강사 B가 판정 API 호출', { expect: '400 본인 클래스만', kind: 'error', actor: other }, async () => {
-        await t.setClock(day(1, 10));
-        const r = await t.post(other, `/host/courses/${course}/ranked/decide`);
-        t.api('decide (강사 B)', [r.status, r.body?.message], [400, '본인 클래스만 판정할 수 있습니다.']);
-        const db = await t.db.course(course);
-        t.dbCheck('판정 안 됨: phase RECRUITING, decided_at NULL', [db.phase, db.decided_at], ['RECRUITING', null]);
-      });
-    },
-  },
-  {
-    id: 'A07', group: 'AUTH', name: '강사가 자기 클래스에 수강 신청 차단', files: ['backend/src/main/java/kr/moimyeon/api/PaymentFlow.java (start)', 'frontend/src/ranked.tsx'],
-    async run(t) {
-      await t.isolateQueue();
-      await t.setClock(day(1, 9));
-      const host = await t.step('강사 준비', { expect: '강사' }, () => account(t, 'host', '강사', { host: true }));
-      const course = await t.step('클래스 등록', { expect: '201', actor: host }, () =>
-        createCourse(t, host, { title: '[A07] 자기 신청 차단', closesAt: day(1, 10), candidates: oneBand() }));
-      await t.step('강사가 수강생용 상세 화면을 열고, API로 결제 신청 시도', { expect: '신청 버튼 없음 + 400', kind: 'error', actor: host }, async () => {
-        const ui = await readPanel(await openCourse(t, host, course));
-        t.ui('신청 버튼 미노출', ui.payButton, false);
-        const view = (await t.get(host, `/courses/${course}/ranked`)).body;
-        const r = await t.post(host, `/courses/${course}/ranked/checkout`, { idempotencyKey: crypto.randomUUID(), scenario: 'APPROVE',
-          request: { slotIds: [view.candidates[0].candidate.id], autoConfirmSlotIds: [], allowMove: true, receiveProposals: true, mockPrepay: true } });
-        t.api('본인 클래스 결제 신청', [r.status, r.body?.message], [400, '본인 클래스에 신청할 수 없습니다.']);
-        t.dbCheck('강사 결제 기록 없음', (await t.db.student(course, host.email)).checkouts.length, 0);
-      });
-    },
-  },
-  {
-    id: 'A08', group: 'AUTH', name: '상세 주소: 확정 반 등록+유효 결제 수강생과 강사에게만 공개', files: ['backend/src/main/java/kr/moimyeon/api/CourseController.java (detail visible_address)', 'frontend/src/main.tsx (CourseDetail)'],
-    async run(t) {
-      await t.isolateQueue();
-      await t.setClock(day(1, 9));
-      const host = await t.step('강사 준비', { expect: '강사' }, () => account(t, 'host', '강사', { host: true }));
-      const s1 = await t.step('수강생 준비', { expect: 'USER' }, () => account(t, 's1', '수강생'));
-      const outsider = await t.step('미신청 회원 준비', { expect: 'USER' }, () => account(t, 'out', '미신청 회원'));
-      const guest = await t.actor('guest', '비로그인 방문자');
-      const course = await t.step('클래스 등록(상세 주소 포함)', { expect: '201', actor: host }, () =>
-        createCourse(t, host, { title: '[A08] 주소 공개 범위', closesAt: day(1, 10), candidates: oneBand(), address: 'E2E 상세주소 7층' }));
-      const visible = async (label, actor, expected) => {
-        const ui = await readPanel(await openCourse(t, actor, course));
-        const api = await t.get(actor, `/courses/${course}`);
-        t.ui(`${label} 화면 상세 주소`, ui.address, expected ? 'E2E 상세주소 7층' : null);
-        t.api(`${label} API addressDetail`, api.body?.addressDetail ?? null, expected ? 'E2E 상세주소 7층' : null);
-      };
-      await t.step('수강생 결제 신청(승인) 후 판정 전', { expect: '모두 비공개(강사 제외)', actor: s1 }, async () => {
-        await openCourse(t, s1, course);
-        await applyUI(s1.page, { choices: ['A'], auto: ['A'] });
-        await t.pump(1);
-        await visible('수강생(판정 전)', s1, false);
-        await visible('강사', host, true);
-        const st = await t.db.student(course, s1.email);
-        t.dbCheck('수강생 결제 HELD(아직 배정 전)', st.app?.payment_state, 'HELD');
-      });
-      await t.step('마감·판정 → 개설 확정', { expect: '등록 수강생에게만 공개' }, async () => {
-        await t.setClock(day(1, 10), { sweep: true });
-        await visible('등록 수강생', s1, true);
-        await visible('미신청 회원', outsider, false);
-        await visible('비로그인 방문자', guest, false);
-        const db = await t.db.course(course);
-        const st = await t.db.student(course, s1.email);
-        t.dbCheck('공개 조건(courses CONFIRMED, REGISTERED, ALLOCATED, 반 CONFIRMED)',
-          [db.course_status, st.app?.state, st.app?.payment_state, db.slots[0].status], ['CONFIRMED', 'REGISTERED', 'ALLOCATED', 'CONFIRMED']);
-      });
-      await t.step('수강생이 취소 → 환불', { expect: '다시 비공개', actor: s1 }, async () => {
-        await openCourse(t, s1, course);
-        // cancelUI starts waiting for the response before it clicks, so a fast 204 is never missed.
-        t.api('취소 응답', await cancelUI(s1.page), 204);
-        await t.pump(2);
-        await visible('취소한 수강생', s1, false);
-        t.dbCheck('결제 REFUNDED', (await t.db.student(course, s1.email)).app?.payment_state, 'REFUNDED');
-      });
-    },
-  },
+  // 3b: A05~A08 (강사 클래스 화면·API 403, 다른 강사 클래스 404, 자기 클래스 신청 차단, 상세 주소 공개 범위)는
+  //     지운 모집·결제 기능을 검증했다. 섭외 권한 시나리오는 5·6단계 API와 8단계 E2E에서 다시 만든다.
   {
     id: 'A09', group: 'AUTH', name: 'CSRF 토큰 없는 변경 요청 403 (세션은 유지)', files: ['backend/src/main/java/kr/moimyeon/api/SecurityConfig.java', 'frontend/src/api.ts'],
     async run(t) {
