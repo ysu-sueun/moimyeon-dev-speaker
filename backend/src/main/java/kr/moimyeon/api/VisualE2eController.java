@@ -20,8 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Visual E2E control API (time injection and immediate worker runs). Exists only with the
  * {@code visual-e2e} profile AND {@code moimyeon.e2e.control-enabled=true}; see {@link VisualE2eConfig}.
- * 3a단계에서 모집 스케줄러(/scheduler/sweep)와 결제 워커(/pg/pump) 호출을 뺐다(결정 002, 008).
- * 섭외 응답 기한 만료·강의 완료 스케줄러가 생기는 6b단계에서 /scheduler/sweep 을 다시 연결한다.
+ * 3a단계에서 모집 스케줄러와 결제 워커(/pg/pump) 호출을 뺐다(결정 002, 008).
+ * 6b단계: /scheduler/sweep 은 섭외 응답 기한 만료·강의 완료 스케줄러(BookingSweeper)를 바로 한 번 돌린다.
  */
 @RestController
 @RequestMapping("/api/dev-e2e")
@@ -29,14 +29,16 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(name = "moimyeon.e2e.control-enabled", havingValue = "true")
 class VisualE2eController {
     private final VisualE2eConfig.MutableClock clock;
+    private final BookingSweeper sweeper;
     private final JdbcClient jdbc;
     private final DataSource dataSource;
     private final String allowedSchema;
 
-    VisualE2eController(VisualE2eConfig.MutableClock clock,
+    VisualE2eController(VisualE2eConfig.MutableClock clock, BookingSweeper sweeper,
             JdbcClient jdbc, DataSource dataSource,
             @Value("${moimyeon.e2e.reset-schema:moimyeon_e2e}") String allowedSchema) {
         this.clock = clock;
+        this.sweeper = sweeper;
         this.jdbc = jdbc;
         this.dataSource = dataSource;
         this.allowedSchema = allowedSchema;
@@ -73,6 +75,18 @@ class VisualE2eController {
         if (seconds < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "time cannot move backwards with advance");
         clock.advance(Duration.ofSeconds(seconds));
         return view();
+    }
+
+    /** 타이머(moimyeon.booking.sweep-interval)가 도는 것과 같은 만료·완료 처리를 지금 시계로 한 번 돌린다. */
+    @PostMapping("/scheduler/sweep")
+    Map<String, Object> sweep() {
+        var r = sweeper.sweep();
+        var result = new LinkedHashMap<String, Object>();
+        result.put("expired", r.expired());
+        result.put("completed", r.completed());
+        result.put("failed", r.failed());
+        result.put("clock", view());
+        return result;
     }
 
     @PostMapping("/clock/reset")

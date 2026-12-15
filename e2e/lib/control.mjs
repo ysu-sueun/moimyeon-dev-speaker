@@ -15,6 +15,7 @@ export class Control {
   set(at, frozen = true) { return this.call('POST', '/clock/set', { at, frozen }); }
   advance({ seconds = 0, minutes = 0, hours = 0 }) { return this.call('POST', '/clock/advance', { seconds, minutes, hours }); }
   resetClock() { return this.call('POST', '/clock/reset'); }
-  // 3a: /scheduler/sweep and /pg/pump were removed. The booking sweep returns in step 6b.
+  // 6b: 섭외 응답 기한 만료·강의 완료를 지금 시계로 한 번 처리한다. (/pg/pump 는 3a에서 삭제)
+  sweep() { return this.call('POST', '/scheduler/sweep'); }
   resetData() { return this.call('POST', '/reset'); }
 }

@@ -13,7 +13,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
  * H2 2.4 는 CHECK 제약을 만든 연결이 닫히면 그 뒤 검사가 "database has been closed"로 실패한다(4단계에서 재현).
  * 그래서 스키마를 만든 연결을 테스트가 끝날 때까지 열어 둔다.
  */
-class InstructorServiceH2Test extends BookingResponseScenarios {
+class InstructorServiceH2Test extends BookingSweepScenarios {
     private Connection keeper;
 
     @Override DataSource freshDatabase() {
