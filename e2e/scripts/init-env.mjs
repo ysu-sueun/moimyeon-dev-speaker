@@ -11,8 +11,6 @@ const values = {
   E2E_DB_USER: 'moimyeon_e2e',
   E2E_DB_PASSWORD: secret(),
   E2E_DB_ROOT_PASSWORD: secret(),
-  E2E_PG_PORT: '19091',
-  E2E_PG_TOKEN: secret(),
   E2E_BACKEND_PORT: '18080',
   E2E_FRONTEND_PORT: '15173',
   E2E_CONTROL_TOKEN: secret() + secret(),

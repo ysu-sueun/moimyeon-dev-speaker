@@ -1,13 +1,14 @@
 // One command to start/stop the isolated Visual E2E stack on Windows, macOS and Linux.
-//   node scripts/stack.mjs up      MySQL(3308)+mock-pg(19091) containers, backend(visual-e2e, 18080), frontend(15173)
-//   node scripts/stack.mjs down    stop backend/frontend and the two e2e containers (data is kept)
+//   node scripts/stack.mjs up      MySQL(3308) container, backend(visual-e2e, 18080), frontend(15173)
+//   node scripts/stack.mjs down    stop backend/frontend and the e2e MySQL container (data is kept)
 //   node scripts/stack.mjs status  show what is running
-//   node scripts/stack.mjs reset   delete E2E rows (moimyeon_e2e only) and the E2E PG ledger, explicitly
+//   node scripts/stack.mjs reset   delete E2E rows (moimyeon_e2e only), explicitly
+// 결정 022: 모의 결제(mock-pg) 컨테이너와 장부 파일은 쓰지 않아 뺐다.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { DATA_DIR, E2E_DIR, ENV_FILE, LEDGER_FILE, ROOT_DIR, loadConfig } from '../lib/config.mjs';
+import { DATA_DIR, E2E_DIR, ENV_FILE, ROOT_DIR, loadConfig } from '../lib/config.mjs';
 
 const WIN = process.platform === 'win32';
 const LOG_DIR = path.join(DATA_DIR, 'logs');
@@ -70,10 +71,12 @@ async function up() {
   const config = loadConfig();
   if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0)
     throw new Error('Docker가 실행 중이 아닙니다. Docker Desktop을 먼저 켜 주세요.');
-  fs.mkdirSync(path.join(DATA_DIR, 'mock-pg'), { recursive: true });
-  console.log('1) 테스트 전용 MySQL·mock-pg 컨테이너 (moimyeon-e2e-gangsa 프로젝트)');
-  const services = config.dbMode === 'shared' ? ['mock-pg-e2e'] : ['mysql-e2e', 'mock-pg-e2e'];
-  run('docker', [...compose, 'up', '-d', '--wait', ...services]);
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (config.dbMode === 'shared') console.log('1) 공유 MySQL을 씁니다(컨테이너를 띄우지 않음)');
+  else {
+    console.log('1) 테스트 전용 MySQL 컨테이너 (moimyeon-e2e-speaker 프로젝트)');
+    run('docker', [...compose, 'up', '-d', '--wait', 'mysql-e2e']);
+  }
 
   console.log('2) 백엔드 (visual-e2e 프로필 + 제어 플래그)');
   if (await portOpen(config.backendPort)) console.log(`  포트 ${config.backendPort}이 이미 열려 있어 새로 시작하지 않습니다.`);
@@ -82,8 +85,6 @@ async function up() {
       MOIMYEON_DB_URL: config.dbUrlOverride || `jdbc:mysql://127.0.0.1:${config.dbPort}/${config.dbName}`,
       MOIMYEON_DB_USER: config.dbUser,
       MOIMYEON_DB_PASSWORD: config.dbPassword,
-      MOIMYEON_MOCK_PG_URL: `http://127.0.0.1:${config.pgPort}`,
-      MOIMYEON_MOCK_PG_TOKEN: config.pgToken,
       MOIMYEON_E2E_CONTROL: 'true',
       MOIMYEON_E2E_TOKEN: config.controlToken,
       MOIMYEON_E2E_BACKEND_PORT: String(config.backendPort),
@@ -100,7 +101,7 @@ async function up() {
   await waitFor('프론트엔드', async () => (await fetch(config.frontendUrl)).ok, 60);
   const info = await controlInfo(config);
   console.log(`\n준비 완료\n  화면    ${config.frontendUrl}\n  백엔드  ${config.backendUrl} (스키마 ${info.schema}, 가상 시각 ${info.clock.now})`
-    + `\n  MySQL   127.0.0.1:${config.dbPort} / ${config.dbName} (Workbench로 조회 가능)\n  모의 PG 127.0.0.1:${config.pgPort} · 장부 e2e/.data/mock-pg/payments.json`
+    + `\n  MySQL   127.0.0.1:${config.dbPort} / ${config.dbName} (Workbench로 조회 가능)`
     + '\n다음: npm run e2e:visual -- --scenario=ALL --slow=400');
 }
 
@@ -109,7 +110,7 @@ async function down() {
   for (const name of ['frontend', 'backend']) if (pids[name]) { kill(pids[name]); console.log(`${name} 종료 (pid ${pids[name]})`); }
   writePids({});
   run('docker', [...compose, 'stop']);
-  console.log('E2E 컨테이너를 멈췄습니다. 데이터(볼륨, 장부 파일)는 그대로 남아 있습니다.');
+  console.log('E2E 컨테이너를 멈췄습니다. 데이터(볼륨)는 그대로 남아 있습니다.');
 }
 
 async function status() {
@@ -126,11 +127,7 @@ async function reset() {
   const r = await fetch(config.backendUrl + '/api/dev-e2e/reset', { method: 'POST', headers: { 'X-E2E-Token': config.controlToken } });
   const body = await r.text();
   if (!r.ok) throw new Error('DB 초기화 거부/실패: ' + body);
-  console.log('E2E DB 행 삭제:', JSON.parse(body).cleared.length, '개 테이블');
-  run('docker', [...compose, 'stop', 'mock-pg-e2e']);
-  if (fs.existsSync(LEDGER_FILE)) fs.rmSync(LEDGER_FILE);
-  run('docker', [...compose, 'up', '-d', '--wait', 'mock-pg-e2e']);
-  console.log('E2E 모의 PG 장부를 비웠습니다. 개발용 moimyeon DB와 장부는 건드리지 않았습니다.');
+  console.log('E2E DB 행 삭제:', JSON.parse(body).cleared.length, '개 테이블. 개발용 moimyeon DB는 건드리지 않았습니다.');
 }
 
 const command = process.argv[2];

@@ -1,9 +1,9 @@
--- H2(MODE=MySQL)용 섭외 테이블. db/07_instructor_booking.sql·08_speaker_profile.sql 을 H2 문법으로 옮긴 것이다.
--- 같은 시나리오를 MySqlBookingInstructorIT 가 실제 db/01~07 로 다시 돌려 이 파일이 실제 DDL 과 어긋나는지 잡는다.
+-- H2(MODE=MySQL)용 섭외 테이블. db/schema.sql 을 H2 문법으로 옮긴 것이다(결정 022).
+-- 같은 시나리오를 MySqlBookingInstructorIT 가 실제 db/schema.sql 로 다시 돌려 이 파일이 실제 DDL 과 어긋나는지 잡는다.
 DROP ALL OBJECTS;
 CREATE TABLE users(
  id BIGINT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE, password_hash VARCHAR(100) NOT NULL,
- name VARCHAR(50) NOT NULL, phone VARCHAR(20), role VARCHAR(20) NOT NULL DEFAULT 'USER', host_bio VARCHAR(500));
+ name VARCHAR(50) NOT NULL, phone VARCHAR(20), role VARCHAR(20) NOT NULL DEFAULT 'USER');
 CREATE TABLE instructor_profiles(
  user_id BIGINT NOT NULL PRIMARY KEY, intro VARCHAR(1000) NOT NULL, main_topics VARCHAR(300) NOT NULL,
  career_summary VARCHAR(1000) NOT NULL, job_title VARCHAR(30), lecture_history VARCHAR(500),

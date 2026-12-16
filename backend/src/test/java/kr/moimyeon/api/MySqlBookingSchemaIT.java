@@ -16,15 +16,19 @@ import org.testcontainers.mysql.MySQLContainer;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 2단계: db/07 이 실제 MySQL 8.4 에서 01~06 다음에 적용되고, 제약이 결정대로 잘못된 행을 막는지 본다.
+ * 2단계: 스키마가 실제 MySQL 8.4 에 적용되고, 제약이 결정대로 잘못된 행을 막는지 본다.
+ * 결정 022: 01~08 마이그레이션을 쓰는 표 11개만 만드는 db/schema.sql 하나로 합쳤다.
  * 서비스 코드가 아니라 DB 자체의 마지막 방어선을 검사한다. 애플리케이션 DB 주소·비밀번호는 읽지 않는다.
  */
 class MySqlBookingSchemaIT {
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withDatabaseName("moimyeon_it").withUsername("it_user").withPassword("temporary_test_only");
-    /** compose.yaml 의 초기화 순서와 같다(03 은 기존 DB 보정용이라 새 DB 에서는 쓰지 않음). */
-    static final List<String> MIGRATIONS = List.of("moimyeon_mysql84.sql", "02_ranked_mvp.sql", "04_consent_flow.sql",
-            "05_mock_pg.sql", "06_decision_notes.sql", "07_instructor_booking.sql", "08_speaker_profile.sql");
+    /** compose.yaml 이 새 볼륨에 적용하는 파일과 같다(결정 022). */
+    static final List<String> MIGRATIONS = List.of("schema.sql");
+    /** 서비스가 쓰는 표 전부. 이 밖의 표가 생기면 안 된다(결정 022). */
+    static final Set<String> TABLES = Set.of("users", "instructor_profiles", "instructor_fields", "instructor_regions",
+            "instructor_specialties", "availability_rules", "schedule_blocks", "booking_requests", "booking_request_slots",
+            "bookings", "booking_status_history");
     static final int DUPLICATE_KEY = 1062, FOREIGN_KEY = 1452, CHECK_VIOLATED = 3819;
     static final LocalDateTime T = LocalDateTime.of(2030, 3, 5, 10, 0);
 
@@ -95,13 +99,18 @@ class MySqlBookingSchemaIT {
         return fail("expected the database to reject this row");
     }
 
-    @Test void migrationsApplyInComposeOrderAndCreateBookingTables() throws Exception {
+    @Test void schemaCreatesExactlyTheTablesInUseAndComposeMountsIt() throws Exception {
         var tables = jdbc.sql("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()").query(String.class).set();
-        assertTrue(tables.containsAll(Set.of("instructor_profiles", "instructor_fields", "instructor_regions", "availability_rules",
-                "schedule_blocks", "booking_requests", "booking_request_slots", "bookings", "booking_status_history",
-                "instructor_specialties")), tables.toString());
-        assertTrue(tables.containsAll(Set.of("users", "courses", "ranked_offers", "gateway_checkouts")), "기존 테이블은 그대로 남는다(결정 011 D14)");
+        // 결정 022: 예전 모집형 표(courses, ranked_*, payments 등)는 만들지 않는다. 결정 011 D14(기존 표 유지)를 대신한다.
+        assertEquals(TABLES, tables);
+        var userColumns = jdbc.sql("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='users'")
+                .query(String.class).set();
+        assertEquals(Set.of("id", "email", "password_hash", "name", "phone", "role", "created_at", "updated_at"), userColumns);
+        assertEquals(CHECK_VIOLATED, mysqlError(() -> jdbc.sql("UPDATE users SET role='OWNER' WHERE id=3").update()), "역할은 USER·HOST·ADMIN 뿐");
         String compose = Files.readString(Path.of("..", "compose.yaml"));
+        assertEquals(1, compose.split("docker-entrypoint-initdb.d", -1).length - 1, "compose.yaml 은 초기화 파일 하나만 마운트한다");
+        String e2e = Files.readString(Path.of("..", "e2e", "compose.e2e.yaml"));
+        assertTrue(e2e.contains("../db/schema.sql:/docker-entrypoint-initdb.d/"), "E2E DB 도 같은 스키마를 쓴다");
         int previous = -1;
         for (String f : MIGRATIONS) {
             int at = compose.indexOf("./db/" + f);
@@ -190,10 +199,10 @@ class MySqlBookingSchemaIT {
                 .param("t", T).update();
     }
 
-    /** db/08 (결정 021 G·H): 기존 강사 행은 새 열이 NULL 로 남고, 세부 분야는 프로필이 있어야·같은 태그는 한 번만. */
+    /** 결정 021 G·H: 직업·활동·출강 사례는 비워 둘 수 있고, 세부 분야는 프로필이 있어야·같은 태그는 한 번만. */
     @Test void speakerProfileColumnsAndSpecialties() {
         var row = jdbc.sql("SELECT job_title, lecture_history FROM instructor_profiles WHERE user_id=1").query().singleRow();
-        assertNull(row.get("job_title"), "08 전 행은 직업·활동이 비어 있음");
+        assertNull(row.get("job_title"), "직업·활동 없이 넣은 행은 비어 있음(필수 검사는 서비스가 함)");
         assertNull(row.get("lecture_history"));
         jdbc.sql("UPDATE instructor_profiles SET job_title='기업교육 강사', lecture_history='공공기관 특강' WHERE user_id=1").update();
         jdbc.sql("INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES(1,'LEADERSHIP','피드백')").update();

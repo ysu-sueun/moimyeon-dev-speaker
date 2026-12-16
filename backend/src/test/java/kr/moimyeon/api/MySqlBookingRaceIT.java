@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 6b 동시 경합 (요구서 7장 "동시성", 결정 006). Testcontainers MySQL 8.4 + db/01~07.
+ * 6b 동시 경합 (요구서 7장 "동시성", 결정 006). Testcontainers MySQL 8.4 + db/schema.sql.
  * 동시성 확인 방법: 매 라운드 테스트가 먼저 강사 행을 잠그고 참가자(스레드) N개를 출발시킨 뒤, performance_schema.data_lock_waits 에서
  * N개 트랜잭션이 모두 그 잠금을 기다리는 것을 확인하고 나서 푼다. 각 참가자는 잠금 전에 할 일(후보 조회 등)을 이미 마친 상태다.
  * 두 참가자 경합은 라운드마다 줄 서는 순서를 바꿔, 어느 쪽이 먼저 잠금을 얻든 결과가 맞는지 둘 다 확인한다.

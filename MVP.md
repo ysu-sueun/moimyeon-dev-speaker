@@ -70,6 +70,6 @@
 
 자세한 형식은 백엔드를 켠 뒤 `/swagger-ui.html`에서 봅니다. 요청할 수 없는 시간이면 409와 함께 희망 일정별 이유(`conflicts`)를 돌려줍니다(무엇과 겹쳤는지는 숨김, 결정 009).
 
-## 데이터 (`db/07_instructor_booking.sql`)
+## 데이터 (`db/schema.sql`)
 
-`instructor_profiles`, `instructor_fields`, `instructor_regions`, `availability_rules`, `schedule_blocks`, `booking_requests`, `booking_request_slots`, `bookings`, `booking_status_history`. 이전 모집형 표(`courses`, `ranked_*` 등)는 지우지 않고 남겨 두었습니다(결정 011 D14).
+`users`, `instructor_profiles`, `instructor_fields`, `instructor_specialties`, `instructor_regions`, `availability_rules`, `schedule_blocks`, `booking_requests`, `booking_request_slots`, `bookings`, `booking_status_history` 11개뿐입니다. 이전 모집형 표(`courses`, `ranked_*` 등)와 모의 결제는 결정 022에서 뺐고, 옛 SQL은 `docs/보관/db`에 있습니다.

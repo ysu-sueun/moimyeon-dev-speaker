@@ -43,7 +43,7 @@ export class Runner {
     try { info = await this.control.info(); }
     catch (error) {
       if (String(error?.cause?.code ?? error?.code) === 'ECONNREFUSED') {
-        console.error(`\n백엔드(${this.config.backendUrl})가 꺼져 있습니다. 먼저 실행 환경을 켜 주세요:\n  npm run e2e:status   (상태 확인)\n  npm run e2e:up       (MySQL·모의 PG·백엔드·프론트 시작)\n`);
+        console.error(`\n백엔드(${this.config.backendUrl})가 꺼져 있습니다. 먼저 실행 환경을 켜 주세요:\n  npm run e2e:status   (상태 확인)\n  npm run e2e:up       (MySQL·백엔드·프론트 시작)\n`);
         process.exit(3);
       }
       throw error;

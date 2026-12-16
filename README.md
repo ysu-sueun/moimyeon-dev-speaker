@@ -32,11 +32,36 @@ Docker Desktop만 있으면 됩니다.
 |---|---|---|
 | frontend | 127.0.0.1:8000 | Vite로 빌드한 화면을 nginx가 내보내고 `/api`는 backend로 넘깁니다 |
 | backend | 127.0.0.1:8080 | Spring Boot (Java 21). 이미지 빌드 때 테스트는 돌리지 않습니다(아래 "테스트") |
-| mysql | 127.0.0.1:3307 | MySQL 8.4. **새 볼륨일 때만** `db/*.sql`을 순서대로 적용합니다 |
-| mock-pg | 127.0.0.1:9091 | 모의 결제 서버(지금 섭외 흐름에서는 쓰지 않음, 결정 008) |
+| mysql | 127.0.0.1:3307 | 공식 이미지 `mysql:8.4`(8.4 LTS). **새 볼륨일 때만** `db/schema.sql`을 적용합니다 |
 
-> **기존 DB 볼륨을 쓰는 경우**: MySQL 초기화 스크립트는 새 볼륨에서만 실행됩니다. 예전에 만든 볼륨(예: `-p moimyeon-mvp`)에는 `db/07_instructor_booking.sql`과 `db/08_speaker_profile.sql`을 Workbench 등으로 순서대로 한 번 실행해야 섭외 표가 생깁니다. `docker compose up`을 프로젝트 이름 없이 실행하면 폴더 이름으로 새 볼륨을 만듭니다.
-> 같은 포트(3307·9091·8080)를 쓰는 다른 모이면 폴더의 컨테이너가 켜져 있으면 먼저 멈춰 주세요.
+> **볼륨**: MySQL 초기화 스크립트는 새 볼륨에서만 실행됩니다. 이 폴더는 볼륨 `moimyeon-dev-speaker_mysql_schema_data`를 씁니다(결정 022). 예전 스키마로 만든 볼륨에는 표가 맞지 않으니, 새 볼륨으로 띄운 뒤 데모 데이터를 다시 넣으세요.
+> 같은 포트(3307·8080·8000)를 쓰는 다른 모이면 폴더의 컨테이너가 켜져 있으면 먼저 멈춰 주세요.
+
+## DB (MySQL Workbench로 보기)
+
+| 항목 | 값 |
+|---|---|
+| DBMS | MySQL 8.4 (Docker 공식 이미지 `mysql:8.4`, 확인한 버전 8.4.13), InnoDB |
+| 문자 집합 | `utf8mb4` / `utf8mb4_0900_ai_ci`, 시간대 Asia/Seoul (`time_zone='+09:00'`) |
+| 스키마 파일 | [`db/schema.sql`](db/schema.sql) 하나, 표 11개 |
+| Workbench 연결 | Hostname `127.0.0.1`, Port `3307`, Username `moimyeon`, Password는 `.env`의 `MYSQL_PASSWORD`, Default Schema `moimyeon` |
+| ERD 그리기 | Workbench → Database → Reverse Engineer… → 위 연결 → `moimyeon` 선택 |
+
+| 표 | 내용 |
+|---|---|
+| `users` | 계정. 역할 `USER`(섭외자)·`HOST`(강사 프로필 저장 후)·`ADMIN`(가입으로는 생기지 않음) |
+| `instructor_profiles` | 강사 프로필(users 1:1): 직업·활동, 대표 강의, 소개, 약력, 출강 사례, 활동 지역, 강의료, 연락처 |
+| `instructor_fields` | 강사의 강의 분야(복수) |
+| `instructor_specialties` | 분야별 세부 분야 태그 |
+| `instructor_regions` | 출강 가능 지역(시/도 전체 또는 시/군/구) |
+| `availability_rules` | 요일별 반복 가능 시간 |
+| `schedule_blocks` | 외부 강의·개인 일정(막힌 시간) |
+| `booking_requests` | 섭외 요청(응답 기한, 상태, 거절 사유) |
+| `booking_request_slots` | 요청의 희망 일정(지금은 요청당 1개) |
+| `bookings` | 확정 강의(같은 강사 같은 시작 시각 중복 불가) |
+| `booking_status_history` | 요청·희망 일정·확정 강의의 상태 변경 이력 |
+
+예전 모집형 서비스 표(courses, ranked_*, payments 등 22개)와 마이그레이션 01~08은 [docs/보관/db](docs/보관/db)에 있습니다. 지금 서비스는 쓰지 않습니다(결정 022).
 
 ## 데모 데이터
 
@@ -58,7 +83,7 @@ node db/seed-demo.mjs --measure    # 강사 1,000명에서 HTTP 검색 응답 �
 
 Java 21, Maven, Node.js 24가 필요합니다.
 
-1. DB만 띄우기: `docker compose up -d mysql mock-pg`
+1. DB만 띄우기: `docker compose up -d mysql`
 2. 백엔드: `backend`에서 환경 변수 `MOIMYEON_DB_PASSWORD`에 `.env`의 `MYSQL_PASSWORD` 값을 넣고 `mvn spring-boot:run` (PowerShell: `$env:MOIMYEON_DB_PASSWORD = '값'`)
 3. 프런트: `frontend`에서 `npm install` → `npm run dev` → http://localhost:5173 (`/api`는 8080으로 넘어갑니다)
 
@@ -68,11 +93,10 @@ Java 21, Maven, Node.js 24가 필요합니다.
 
 | 무엇 | 명령 (폴더) | 마지막 결과 (2026-12-16) |
 |---|---|---|
-| 백엔드 단위 + 시나리오 (H2) | `mvn test` (`backend`) | 80건 통과 |
-| 백엔드 + MySQL 통합·동시성·부하 (Testcontainers, Docker 필요) | `mvn -B -Pbooking-mysql-it verify` (`backend`) | 단위 80 + IT 69건 통과 |
-| 프런트 계산 함수 | `npm test` (`frontend`) | 22건 통과 |
+| 백엔드 단위 + 시나리오 (H2) | `mvn test` (`backend`) | 90건 통과 |
+| 백엔드 + MySQL 통합·동시성·부하 (Testcontainers, Docker 필요) | `mvn -B -Pbooking-mysql-it verify` (`backend`) | 단위 90 + IT 80건 통과 |
+| 프런트 계산 함수 | `npm test` (`frontend`) | 24건 통과 |
 | 프런트 타입 검사·빌드 | `npm run build` (`frontend`) | 통과 |
-| 모의 PG 서버 | `node --test` (`mock-pg`) | 6건 |
 | Visual E2E (실제 브라우저, 전용 DB) | `e2e` 폴더: `npm ci` → `npm run e2e:init`(처음 한 번) → `npm run e2e:up` → `node run.mjs --scenario=ALL` → `npm run e2e:down` | 11/11 통과 (계정 5 + 섭외 6) |
 | E2E DB 전체 불변식 (이중 확정 0 등) | `npm run e2e:metrics` (`e2e`) | 위반 0 |
 
@@ -86,7 +110,6 @@ Java 21, Maven, Node.js 24가 필요합니다.
 |---|---|
 | `backend` | Spring Boot API. 섭외 핵심: `InstructorProfiles`·`InstructorSchedules`(강사·일정), `InstructorSearch`(찾기), `BookingRequests`(요청), `BookingResponses`(수락·거절), `BookingSweeper`(만료·완료), `InstructorLock`(강사 행 잠금) |
 | `frontend` | React + TypeScript. `Host.tsx`(강사 공간), `Client.tsx`(강사 찾기·요청) |
-| `db` | MySQL 스키마(`07_instructor_booking.sql`이 섭외 표), 데모 시드 |
+| `db` | MySQL 스키마(`schema.sql`), 데모 시드(`seed-demo.mjs`) |
 | `e2e` | Visual E2E (Playwright), 불변식 검사 스크립트 |
-| `mock-pg` | 모의 결제 서버(이전 서비스에서 남김) |
 | `docs` | 결정 기록, 단계별 결과, 보관 문서 |

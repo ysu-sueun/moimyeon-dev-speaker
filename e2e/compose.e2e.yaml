@@ -1,7 +1,7 @@
 # Visual E2E only. Separate Compose project, container, port, volume and schema from the dev stack
 # (moimyeon-mvp / 3307 / moimyeon). Passwords and tokens come from e2e/.env.e2e (npm run e2e:init).
-# speaker (결정 021): own project name and volume so 08 is applied on a fresh volume. The gangsa E2E volume
-# (moimyeon-e2e-gangsa) belongs to the gangsa copy and is left untouched.
+# speaker (결정 021, 022): own project name. The volume is renamed so the single db/schema.sql is applied on a
+# fresh volume; the older volume of this project and the gangsa E2E volume are left untouched.
 name: moimyeon-e2e-speaker
 
 services:
@@ -21,35 +21,8 @@ services:
       timeout: 3s
       retries: 60
     volumes:
-      - mysql_e2e_data:/var/lib/mysql
-      - ../db/moimyeon_mysql84.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ../db/02_ranked_mvp.sql:/docker-entrypoint-initdb.d/02-ranked.sql:ro
-      - ../db/04_consent_flow.sql:/docker-entrypoint-initdb.d/04-consent.sql:ro
-      - ../db/05_mock_pg.sql:/docker-entrypoint-initdb.d/05-mock-pg.sql:ro
-      - ../db/06_decision_notes.sql:/docker-entrypoint-initdb.d/06-decision-notes.sql:ro
-      - ../db/07_instructor_booking.sql:/docker-entrypoint-initdb.d/07-instructor-booking.sql:ro
-      - ../db/08_speaker_profile.sql:/docker-entrypoint-initdb.d/08-speaker-profile.sql:ro
-
-  mock-pg-e2e:
-    # Same server.mjs as the dev mock-pg (mounted read-only, not copied), same base image as mock-pg/Dockerfile.
-    image: node:24-alpine
-    working_dir: /app
-    command: ["node", "server.mjs"]
-    environment:
-      HOST: 0.0.0.0
-      MOCK_PG_FILE: /data/payments.json
-      MOCK_PG_TOKEN: ${E2E_PG_TOKEN:?Run npm run e2e:init in e2e/ first}
-    ports:
-      - "127.0.0.1:${E2E_PG_PORT:-19091}:9091"
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('net').connect(9091,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
-    volumes:
-      - ../mock-pg/server.mjs:/app/server.mjs:ro
-      # Ledger is a plain file so the runner can verify "no double charge" directly.
-      - ./.data/mock-pg:/data
+      - mysql_e2e_schema_data:/var/lib/mysql
+      - ../db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
 
 volumes:
-  mysql_e2e_data:
+  mysql_e2e_schema_data:

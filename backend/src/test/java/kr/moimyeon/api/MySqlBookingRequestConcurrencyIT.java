@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 5단계 동시 요청 (Testcontainers MySQL 8.4 + db/01~07).
+ * 5단계 동시 요청 (Testcontainers MySQL 8.4 + db/schema.sql).
  * 동시성 확인 방법: 테스트가 먼저 강사 행을 잠근 채로 요청 스레드 N개를 출발시키고, MySQL performance_schema.data_lock_waits 에서
  * N개가 모두 그 잠금을 기다리는 것을 본 뒤에 풀어 준다. 즉 N개 요청이 같은 순간에 같은 강사 행 앞에 줄 서 있었음을 DB 가 확인해 준다.
  * 실행: mvn -Pbooking-mysql-it verify (Docker 필요)
