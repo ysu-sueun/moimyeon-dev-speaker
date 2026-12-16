@@ -58,13 +58,14 @@ abstract class InstructorServiceScenarios {
     static InstructorProfiles.Input input() {
         return new InstructorProfiles.Input("  산업안전 강의 15년  ", List.of("INDUSTRIAL_SAFETY", "LEADERSHIP"), "중대재해 예방", "공공기관 200회",
                 "SEOUL", "중구", List.of(new InstructorProfiles.Region("SEOUL", null), new InstructorProfiles.Region("GYEONGGI", "성남시")),
-                "HOURLY", 300000, "010-1234-5678", "teacher@example.test");
+                "HOURLY", 300000, "010-1234-5678", "teacher@example.test",
+                "산업안전 강사", null, List.of());   // 결정 021: 직업·활동 필수, 출강 사례·세부 분야는 선택
     }
     static InstructorProfiles.Input with(java.util.function.UnaryOperator<InstructorProfiles.Input> change) { return change.apply(input()); }
     static InstructorProfiles.Input copy(InstructorProfiles.Input i, List<String> fields, List<InstructorProfiles.Region> regions,
                                          String sido, String feeType, Integer fee, String email, String intro) {
         return new InstructorProfiles.Input(intro, fields, i.mainTopics(), i.careerSummary(), sido, i.baseSigungu(), regions,
-                feeType, fee, i.contactPhone(), email);
+                feeType, fee, i.contactPhone(), email, i.jobTitle(), i.lectureHistory(), i.specialties());
     }
 
     static InstructorSchedules.RuleInput rule(int weekday, String start, String end) { return new InstructorSchedules.RuleInput(weekday, start, end); }
@@ -167,6 +168,75 @@ abstract class InstructorServiceScenarios {
         });
         assertEquals(0, count("instructor_profiles", ME));
         assertEquals("USER", role(ME));
+    }
+
+    // ---------- 직업·활동, 출강 사례, 세부 분야 (결정 021 G·H) ----------
+
+    static InstructorProfiles.SpecialtyInput sp(String field, String tag) { return new InstructorProfiles.SpecialtyInput(field, tag); }
+    static InstructorProfiles.Input speaker(InstructorProfiles.Input i, String job, String history, List<InstructorProfiles.SpecialtyInput> specialties) {
+        return new InstructorProfiles.Input(i.intro(), i.fields(), i.mainTopics(), i.careerSummary(), i.baseSido(), i.baseSigungu(), i.regions(),
+                i.feeType(), i.feeAmount(), i.contactPhone(), i.contactEmail(), job, history, specialties);
+    }
+    long countSpecialties(long user) { return count("instructor_specialties", user); }
+
+    @Test void speakerFieldsAreSavedSortedAndPublic() {
+        // input() 의 분야는 INDUSTRIAL_SAFETY, LEADERSHIP. 설정 목록 순서는 CATALOG(코드 이름순)를 따른다.
+        var saved = profiles.save(ME, speaker(input(), "  기업교육 강사 ", "  IT 기업 리더 온보딩  ",
+                List.of(sp("LEADERSHIP", " 피드백 "), sp("INDUSTRIAL_SAFETY", "중대재해"), sp("LEADERSHIP", "팀 리더십"), sp("LEADERSHIP", "피드백"))));
+        assertEquals("기업교육 강사", saved.jobTitle(), "앞뒤 공백 제거");
+        assertEquals("IT 기업 리더 온보딩", saved.lectureHistory());
+        var expected = List.of(new InstructorProfiles.Specialty("INDUSTRIAL_SAFETY", "산업안전", "중대재해"),
+                new InstructorProfiles.Specialty("LEADERSHIP", "리더십", "팀 리더십"), new InstructorProfiles.Specialty("LEADERSHIP", "리더십", "피드백"));
+        assertEquals(expected, saved.specialties(), "중복 제거, 분야 목록 순서 → 태그 순");
+        var view = profiles.publicView(ME).orElseThrow();
+        assertEquals("기업교육 강사", view.jobTitle());
+        assertEquals("IT 기업 리더 온보딩", view.lectureHistory());
+        assertEquals(expected, view.specialties());
+        assertFalse(view.toString().contains("teacher@example.test"), "새 칸을 더해도 공개 응답에 연락처 없음(결정 009)");
+
+        // 다시 저장하면 세부 분야는 통째로 바뀌고, 출강 사례를 비우면 null
+        var resaved = profiles.save(ME, speaker(input(), "스피치 코치", "   ", List.of(sp("INDUSTRIAL_SAFETY", "안전 문화"))));
+        assertEquals(List.of(new InstructorProfiles.Specialty("INDUSTRIAL_SAFETY", "산업안전", "안전 문화")), resaved.specialties());
+        assertNull(resaved.lectureHistory());
+        assertEquals(1, countSpecialties(ME));
+        profiles.save(ME, input());
+        assertEquals(List.of(), profiles.own(ME).orElseThrow().specialties(), "세부 분야는 선택");
+    }
+
+    @Test void profileSavedBeforeDecision021ReadsAsNull() {
+        becomeInstructor(ME);
+        jdbc.sql("UPDATE instructor_profiles SET job_title = NULL WHERE user_id = :u").param("u", ME).update();
+        var view = profiles.publicView(ME).orElseThrow();
+        assertNull(view.jobTitle(), "08 전에 저장된 행은 직업·활동이 비어 있음");
+        assertEquals(List.of(), view.specialties());
+    }
+
+    @Test void invalidSpeakerFieldsAreRejectedWithoutWriting() {
+        becomeInstructor(ME);
+        profiles.save(ME, speaker(input(), "기업교육 강사", null, List.of(sp("LEADERSHIP", "피드백"))));
+        var nine = new ArrayList<InstructorProfiles.SpecialtyInput>();
+        for (int k = 0; k < 9; k++) nine.add(sp("LEADERSHIP", "태그" + k));
+        var eight = new ArrayList<>(nine.subList(0, 8));
+        eight.add(sp("LEADERSHIP", " 태그0 "));   // 중복은 빼고 센다
+        Map<String, InstructorProfiles.Input> cases = new LinkedHashMap<>();
+        cases.put("직업·활동 없음", speaker(input(), null, null, List.of()));
+        cases.put("직업·활동 공백", speaker(input(), "  ", null, List.of()));
+        cases.put("직업·활동 31자", speaker(input(), "가".repeat(31), null, List.of()));
+        cases.put("출강 사례 501자", speaker(input(), "강사", "가".repeat(501), List.of()));
+        cases.put("세부 분야 21자", speaker(input(), "강사", null, List.of(sp("LEADERSHIP", "가".repeat(21)))));
+        cases.put("세부 분야 공백", speaker(input(), "강사", null, List.of(sp("LEADERSHIP", " "))));
+        cases.put("고르지 않은 분야의 세부 분야", speaker(input(), "강사", null, List.of(sp("PRIVACY", "개인정보"))));
+        cases.put("분야 코드 없음", speaker(input(), "강사", null, List.of(sp(null, "피드백"))));
+        cases.put("세부 분야 9개", speaker(input(), "강사", null, nine));
+        cases.forEach((label, bad) -> {
+            var e = assertThrows(ResponseStatusException.class, () -> profiles.save(ME, bad), label);
+            assertEquals(400, e.getStatusCode().value(), label);
+            assertNotNull(e.getReason(), label + " 사유 문구");
+        });
+        var kept = profiles.own(ME).orElseThrow();
+        assertEquals("기업교육 강사", kept.jobTitle(), "실패한 저장은 아무것도 바꾸지 않음");
+        assertEquals(1, countSpecialties(ME));
+        assertEquals(8, profiles.save(ME, speaker(input(), "강사", null, eight)).specialties().size(), "중복을 뺀 8개는 됨");
     }
 
     @Test void adminCannotBecomeInstructor() {

@@ -68,12 +68,15 @@ test('hitsBookings shows only real overlaps with lectures (touching is fine)', (
 
 const form = (over = {}) => ({ intro: ' 소개 ', fields: ['PRIVACY', 'PRIVACY'], mainTopics: '개인정보', careerSummary: '3년', baseSido: 'SEOUL',
   baseSigungu: ' ', regions: [{ sido: 'SEOUL', sigungu: '' }, { sido: 'GYEONGGI', sigungu: ' 성남시 ' }, { sido: '', sigungu: '' }],
-  feeType: 'HOURLY', feeAmount: '150000', contactPhone: '010-1234-5678', contactEmail: 't@example.test', ...over });
+  feeType: 'HOURLY', feeAmount: '150000', contactPhone: '010-1234-5678', contactEmail: 't@example.test',
+  jobTitle: ' 기업교육 강사 ', lectureHistory: ' ', specialties: { PRIVACY: '개인정보, 보안 ,개인정보', LEADERSHIP: '버림' }, ...over });
 
 test('profileInput builds the server body', () => {
   assert.deepEqual(profileInput(form()), { intro: '소개', fields: ['PRIVACY'], mainTopics: '개인정보', careerSummary: '3년', baseSido: 'SEOUL',
     baseSigungu: null, regions: [{ sido: 'SEOUL', sigungu: null }, { sido: 'GYEONGGI', sigungu: '성남시' }],
-    feeType: 'HOURLY', feeAmount: 150000, contactPhone: '010-1234-5678', contactEmail: 't@example.test' });
+    feeType: 'HOURLY', feeAmount: 150000, contactPhone: '010-1234-5678', contactEmail: 't@example.test',
+    // 결정 021 G·H: 직업·활동(필수), 출강 사례(선택), 고른 분야의 세부 분야(중복 제거, 고르지 않은 분야 입력은 버림)
+    jobTitle: '기업교육 강사', lectureHistory: null, specialties: [{ field: 'PRIVACY', tag: '개인정보' }, { field: 'PRIVACY', tag: '보안' }] });
   assert.equal(profileInput(form({ feeType: 'NEGOTIABLE', feeAmount: '99' })).feeAmount, null, '협의면 금액을 보내지 않음');
   assert.equal(profileInput(form({ feeAmount: '0' })).feeAmount, 0);
 });
@@ -85,6 +88,9 @@ test('profileInput rejects what the server would reject', () => {
     [{ regions: [{ sido: 'SEOUL', sigungu: 'x'.repeat(31) }] }, /30자/], [{ feeType: '' }, /강의료 기준/],
     [{ feeAmount: '' }, /금액/], [{ feeAmount: '-1' }, /금액/], [{ feeAmount: '1.5' }, /금액/],
     [{ contactPhone: 'abc-defg' }, /전화번호 형식/], [{ contactEmail: 'no-at' }, /이메일 형식/],
+    [{ jobTitle: ' ' }, /직업·활동/], [{ jobTitle: 'x'.repeat(31) }, /30자/], [{ lectureHistory: 'x'.repeat(501) }, /500자/],
+    [{ specialties: { PRIVACY: 'x'.repeat(21) } }, /20자/],
+    [{ specialties: { PRIVACY: Array.from({ length: 9 }, (_, i) => 't' + i).join(',') } }, /8개까지/],
   ];
   for (const [over, message] of bad) assert.throws(() => profileInput(form(over)), message, JSON.stringify(over));
   assert.throws(() => profileInput(form({ regions: [{ sido: 'SEOUL', sigungu: 'a' }, { sido: 'SEOUL', sigungu: 'b' }] }), 1), /1개까지/);

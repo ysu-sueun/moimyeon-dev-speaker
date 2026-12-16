@@ -25,40 +25,58 @@ const waitApi = (page, pred) => {
 const history = (t, type, id) => t.db.rows(
   'SELECT from_status, to_status, reason, actor_type FROM booking_status_history WHERE entity_type=? AND entity_id=? ORDER BY id', [type, id]);
 
+// 결정 021: speaker-app 화면. 분야·출강 지역·시/군/구는 고르는 즉시 검색하고, 날짜·시간은 "강사 검색" 버튼으로 찾는다.
+const results = page => page.locator('.search-results');
+async function searchDone(page, done) {
+  await done;
+  await results(page).waitFor();
+}
 async function search(t, actor, { field, date, start, end }) {
   const page = await open(t, actor, '/');
-  if (field) await page.getByLabel('분야').selectOption(field);
-  await page.getByLabel('강의 장소 시/도').selectOption('ULSAN');
+  if (field) await searchDone(page, (async () => {
+    const done = waitApi(page, r => r.url().includes(`field=${field}`));
+    await page.getByLabel('강의 분야').selectOption(field);
+    return done;
+  })());
+  let done = waitApi(page, r => r.url().includes('sido=ULSAN'));
+  await page.getByLabel('출강 지역').selectOption('ULSAN');
+  await searchDone(page, done);
+  done = waitApi(page, r => r.url().includes('sigungu='));
   await page.getByLabel('시/군/구', { exact: true }).fill(area(t));
-  await page.getByLabel('날짜', { exact: true }).fill(date);
+  await page.getByLabel('시/군/구', { exact: true }).press('Enter');
+  await searchDone(page, done);
+  await page.getByLabel('희망 출강일').fill(date);
   if (start) {
-    await page.getByLabel('시작').selectOption(start);
-    await page.getByLabel('종료').selectOption(end);
+    await page.getByText('희망 시간으로도 검색').click();
+    await page.getByLabel('희망 시작 시간').selectOption(start);
+    await page.getByLabel('희망 종료 시간').selectOption(end);
   }
-  const done = waitApi(page, r => r.url().includes('/api/instructors?'));
-  await page.getByRole('button', { name: '검색', exact: true }).click();
-  await done;
-  await page.locator('.search-results [role=status]').waitFor();
+  done = waitApi(page, r => r.url().includes(`date=${date}`));
+  await page.getByRole('button', { name: '강사 검색', exact: true }).click();
+  await searchDone(page, done);
   return page;
 }
-const cardNames = page => page.locator('.instructor-cards strong').allTextContents();
+const cardNames = page => page.locator('.instructor-cards h3').allTextContents();
+/** 강사 상세는 검색 화면 위의 대화상자다(결정 021 N). 뒤의 검색 칸과 섞이지 않게 대화상자 안에서만 찾는다. */
+const dialog = page => page.locator('dialog[open]');
 // select 를 감싼 label 은 접근 이름에 고른 값까지 들어가므로 select 는 exact 없이 찾는다.
 const options = locator => locator.locator('option').evaluateAll(list => list.map(o => o.value));
 
 async function fillRequestForm(page, org, sigungu) {
-  await page.getByLabel('기관·단체명').fill(org);
-  await page.getByLabel('강의 주제', { exact: true }).fill(`${org} 개인정보 교육`);
-  await page.getByLabel('교육 대상').fill('전 직원');
-  await page.getByLabel('예상 인원(명)').fill('40');
-  await page.getByLabel('시/도').selectOption('ULSAN');
-  await page.getByLabel('시/군/구', { exact: true }).fill(sigungu);
-  await page.getByLabel('상세 주소').fill('E2E로 1 대강당');
+  const d = dialog(page);
+  await d.getByLabel('기관·단체명').fill(org);
+  await d.getByLabel('강의 주제', { exact: true }).fill(`${org} 개인정보 교육`);
+  await d.getByLabel('교육 대상').fill('전 직원');
+  await d.getByLabel('예상 인원(명)').fill('40');
+  await d.getByLabel('시/도').selectOption('ULSAN');
+  await d.getByLabel('시/군/구', { exact: true }).fill(sigungu);
+  await d.getByLabel('상세 주소').fill('E2E로 1 대강당');
 }
 
-async function addSlot(page, start, end) {
-  await page.getByLabel('시작').selectOption(start);
-  await page.getByLabel('종료').selectOption(end);
-  await page.getByRole('button', { name: '희망 일정에 추가' }).click();
+/** 희망 일정은 하나(결정 021 D): 그날 달력에서 시작·종료를 고르면 그것이 요청할 시간이다. */
+async function pickTime(page, start, end) {
+  await dialog(page).getByLabel('희망 시작 시간').selectOption(start);
+  await dialog(page).getByLabel('희망 종료 시간').selectOption(end);
 }
 
 export default [
@@ -78,8 +96,10 @@ export default [
         await open(t, host, '/host/profile');
         await page.getByLabel('소개').fill('공공기관 개인정보 보호 교육 강사입니다. (E2E)');
         await page.getByRole('checkbox', { name: '개인정보 보호' }).check();
-        await page.getByLabel('대표 강의 주제').fill('개인정보 보호 법정 의무교육');
-        await page.getByLabel('경력 요약').fill('공공기관 출강 50회');
+        await page.getByLabel('직업·활동').fill('법정의무교육 강사');
+        await page.getByLabel('대표 강의', { exact: true }).fill('개인정보 보호 법정 의무교육');
+        await page.getByLabel('개인정보 보호 세부 분야').fill('개인정보 처리, 정보 보안');
+        await page.getByLabel('약력', { exact: true }).fill('공공기관 출강 50회');
         await page.getByLabel('활동 지역 시/도').selectOption('ULSAN');
         await page.getByLabel('출강 지역 1 시/도').selectOption('ULSAN');
         await page.getByLabel('출강 지역 1 시/군/구').fill(area(t));
@@ -96,6 +116,9 @@ export default [
         host.id = id;
         t.dbCheck('users.role = HOST', (await t.db.userByEmail(email))?.role, 'HOST');
         t.dbCheck('instructor_fields', (await t.db.rows('SELECT field_code FROM instructor_fields WHERE user_id=?', [id])).map(r => r.field_code), ['PRIVACY']);
+        t.dbCheck('직업·활동 (결정 021 G)', (await t.db.one('SELECT job_title FROM instructor_profiles WHERE user_id=?', [id]))?.job_title, '법정의무교육 강사');
+        t.dbCheck('세부 분야 (결정 021 H)', (await t.db.rows('SELECT field_code, tag FROM instructor_specialties WHERE user_id=? ORDER BY tag', [id])).map(r => [r.field_code, r.tag]),
+          [['PRIVACY', '개인정보 처리'], ['PRIVACY', '정보 보안']]);
         t.dbCheck('instructor_regions', (await t.db.rows('SELECT sido, sigungu FROM instructor_regions WHERE user_id=?', [id])).map(r => [r.sido, r.sigungu]),
           [['ULSAN', area(t)]]);
       });
@@ -164,21 +187,25 @@ export default [
         t.ui('3/11(화, 쉬는 날) 누를 수 없음', await page.locator('button[aria-label="3월 11일(화) 불가"]').isDisabled(), true);
         t.ui('3/5(요청 마감 지남) 누를 수 없음', await page.locator('button[aria-label="3월 5일(수) 불가"]').isDisabled(), true);
         t.ui('그날 가능한 시간', await page.locator('.pick-time h3').innerText(), '09:00~12:30, 15:30~18:00', 'includes');
-        t.ui('시작 목록', await options(page.getByLabel('시작')),
+        t.ui('시작 목록', await options(dialog(page).getByLabel('희망 시작 시간')),
           ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '15:30', '16:00', '16:30', '17:00', '17:30']);
-        await page.getByLabel('시작').selectOption('12:00');
-        t.ui('12:00 시작의 종료 목록', await options(page.getByLabel('종료')), ['12:30']);
+        await dialog(page).getByLabel('희망 시작 시간').selectOption('12:00');
+        t.ui('12:00 시작의 종료 목록', await options(dialog(page).getByLabel('희망 종료 시간')), ['12:30']);
       });
       await t.step('막힌 시간(13:30~14:30)으로 API 직접 요청', { expect: '409 + 1순위 이유, 요청 행 없음', kind: 'error', actor: client }, async () => {
         const r = await t.post(client, '/booking-requests', requestBody(a.id, 'B02 우회 시도', [[`${MON}T13:30`, `${MON}T14:30`]], venue(t)));
         t.api('409 + 1순위 충돌', [r.status, r.body?.conflicts?.[0]?.rank], [409, 1]);
         t.dbCheck('요청 행 없음', Number(await t.db.value('SELECT COUNT(*) FROM booking_requests WHERE client_id=?', [await t.db.userId(client.email)])), 0);
       });
-      await t.step('희망 일정 10:00~12:00, 16:00~18:00 추가 후 요청서 작성·보내기', { expect: '201 → 보낸 요청 상세(응답 대기)', actor: client }, async () => {
-        await addSlot(page, '10:00', '12:00');
-        await addSlot(page, '16:00', '18:00');
-        t.ui('고른 희망 일정', await page.locator('.chosen-slots li').evaluateAll(l => l.map(x => x.firstChild.textContent)),
-          ['3월 10일(월) 10:00~12:00', '3월 10일(월) 16:00~18:00']);
+      await t.step('희망 일정 2개를 API로 직접 요청', { expect: '400 (결정 021 D: 희망 일정은 1개), 요청 행 없음', kind: 'error', actor: client }, async () => {
+        const r = await t.post(client, '/booking-requests', requestBody(a.id, 'B02 두 개 시도',
+          [[`${MON}T10:00`, `${MON}T12:00`], [`${MON}T16:00`, `${MON}T18:00`]], venue(t)));
+        t.api('400 + 안내', [r.status, r.body?.message], [400, '희망 일정은 1개까지 고를 수 있습니다.']);
+        t.dbCheck('요청 행 없음', Number(await t.db.value('SELECT COUNT(*) FROM booking_requests WHERE client_id=?', [await t.db.userId(client.email)])), 0);
+      });
+      await t.step('희망 일정 10:00~12:00 고른 뒤 요청서 작성·보내기', { expect: '201 → 보낸 요청 상세(응답 대기)', actor: client }, async () => {
+        await pickTime(page, '10:00', '12:00');
+        t.ui('요청서의 희망 일정', await dialog(page).locator('.request-form .slot-chip').innerText(), '3월 10일(월) 10:00~12:00');
         await fillRequestForm(page, 'B02 울산 구청', area(t));
         const sent = waitApi(page, r => r.url().endsWith('/api/booking-requests') && r.request().method() === 'POST');
         await page.getByRole('button', { name: '섭외 요청 보내기' }).click();
@@ -189,10 +216,10 @@ export default [
         await page.locator('.request-detail h1').waitFor();
         t.ui('상세 제목·상태', await page.locator('.request-detail h1').innerText(), '응답 대기', 'includes');
         const detail = await t.get(client, `/me/booking-requests/${id}`);
-        t.api('상태·희망 일정·연락처 비공개', [detail.body?.status, detail.body?.slots?.length, detail.body?.instructorContact ?? null], ['PENDING', 2, null]);
+        t.api('상태·희망 일정·연락처 비공개', [detail.body?.status, detail.body?.slots?.length, detail.body?.instructorContact ?? null], ['PENDING', 1, null]);
         t.dbCheck('booking_requests', (await t.db.one('SELECT status, instructor_id FROM booking_requests WHERE id=?', [id])), { status: 'PENDING', instructor_id: a.id });
-        t.dbCheck('희망 일정 2행 (순위·시각)', (await t.db.rows('SELECT preference_rank, starts_at, status FROM booking_request_slots WHERE request_id=? ORDER BY preference_rank', [id]))
-          .map(r => [r.preference_rank, r.starts_at.slice(0, 16), r.status]), [[1, `${MON} 10:00`, 'OPEN'], [2, `${MON} 16:00`, 'OPEN']]);
+        t.dbCheck('희망 일정 1행 (순위·시각)', (await t.db.rows('SELECT preference_rank, starts_at, status FROM booking_request_slots WHERE request_id=? ORDER BY preference_rank', [id]))
+          .map(r => [r.preference_rank, r.starts_at.slice(0, 16), r.status]), [[1, `${MON} 10:00`, 'OPEN']]);
         t.dbCheck('요청 이력 1행', (await history(t, 'REQUEST', id)).map(h => [h.from_status, h.to_status, h.actor_type]), [[null, 'PENDING', 'CLIENT']]);
       });
     },
@@ -282,7 +309,7 @@ export default [
         await page.locator('.request-detail h1').waitFor();
         t.ui('상태 배지', await page.locator('.request-detail h1 .badge').innerText(), '자동 마감');
         t.ui('마감 이유', await page.locator('.request-detail .reason').innerText(), '강사가 같은 시간의 다른 강의를 확정했습니다.');
-        link = page.getByRole('link', { name: '1순위 3월 10일(월) 10:30~12:30에 가능한 다른 강사 찾기' });
+        link = page.getByRole('link', { name: '3월 10일(월) 10:30~12:30에 가능한 다른 강사 찾기' });
         t.ui('다른 강사 찾기 링크', await link.getAttribute('href'),
           `#/?sido=ULSAN&sigungu=${encodeURIComponent(area(t))}&date=${MON}&start=10%3A30&end=12%3A30`);
         const detail = await t.get(c2, `/me/booking-requests/${r2}`);
@@ -292,10 +319,9 @@ export default [
         const page = c2.page;
         const done = waitApi(page, r => r.url().includes('/api/instructors?'));
         await link.click();
-        await done;
-        await page.locator('.search-results [role=status]').waitFor();
-        t.ui('검색 조건 유지', await page.locator('.search-form').evaluate(f => [...f.querySelectorAll('select, input')].map(e => e.value)),
-          ['', 'ULSAN', area(t), MON, '10:30', '12:30']);
+        await searchDone(page, done);
+        t.ui('검색 조건 유지', await page.evaluate(() => [...document.querySelectorAll('.finder input, .finder select, .filters select, .filters input')].map(e => e.value)),
+          ['', MON, '10:30', '12:30', '', 'ULSAN', area(t)]);
         t.ui('검색 결과', await cardNames(page), ['B04 다른 강사']);
         const api = await t.get(c2, `/instructors?sido=ULSAN&sigungu=${encodeURIComponent(area(t))}&date=${MON}&start=10:30&end=12:30`);
         t.api('GET /instructors', api.body?.items?.map(i => i.userId), [other.id]);
@@ -360,7 +386,7 @@ export default [
         await open(t, client, `/instructors/${host.id}?date=${MON}`);
         await page.locator('.pick-time').waitFor();
         t.ui('그날 가능한 시간', await page.locator('.pick-time h3').innerText(), '09:00~18:00', 'includes');
-        await addSlot(page, '10:00', '12:00');
+        await pickTime(page, '10:00', '12:00');
         await fillRequestForm(page, 'B06 늦은 기관', area(t));
       });
       await t.step('그사이 강사가 3/10 09:30~11:00 외부 강의 등록(API)', { expect: '201', actor: host }, async () => {
@@ -381,9 +407,9 @@ export default [
         t.ui('오류 문구', await problem.innerText(), '선택한 희망 일정 중 요청할 수 없는 시간이 있습니다', 'includes');
         t.ui('희망 일정별 이유', await problem.innerText(), '1순위 3월 10일(월) 10:00~12:00', 'includes');
         await page.locator('.pick-time h3', { hasText: '11:30~18:00' }).waitFor();
-        t.ui('다시 읽은 그날 가능 시간', await page.locator('.pick-time h3').innerText(), '3월 10일(월) 가능한 시간: 11:30~18:00');
-        t.ui('시작 목록이 새 구간으로 맞춰짐', (await options(page.getByLabel('시작')))[0], '11:30');
-        t.ui('종료 목록이 비지 않음', (await options(page.getByLabel('종료'))).length, 1, 'gte');
+        t.ui('다시 읽은 그날 가능 시간', await page.locator('.pick-time h3').innerText(), '3월 10일(월) 요청 가능 시간: 11:30~18:00');
+        t.ui('시작 목록이 새 구간으로 맞춰짐', (await options(dialog(page).getByLabel('희망 시작 시간')))[0], '11:30');
+        t.ui('종료 목록이 비지 않음', (await options(dialog(page).getByLabel('희망 종료 시간'))).length, 1, 'gte');
         t.dbCheck('요청 행 없음', Number(await t.db.value('SELECT COUNT(*) FROM booking_requests WHERE client_id=?', [await t.db.userId(client.email)])), 0);
       });
     },

@@ -98,10 +98,27 @@ export function hitsBookings(startsAt: string, endsAt: string, bookings: Booking
 // ---------- 강사 프로필 ----------
 
 export type RegionRow = { sido: string; sigungu: string };
+/** specialties: 분야 코드 → 쉼표로 나눈 세부 분야 입력값 (결정 021 H). */
 export type ProfileForm = {
   intro: string; fields: string[]; mainTopics: string; careerSummary: string; baseSido: string; baseSigungu: string;
   regions: RegionRow[]; feeType: string; feeAmount: string; contactPhone: string; contactEmail: string;
+  jobTitle: string; lectureHistory: string; specialties: Record<string, string>;
 };
+export const MAX_SPECIALTIES = 8;
+export type Specialty = { field: string; tag: string };
+
+/** "피드백, 1:1 면담" 같은 입력을 고른 분야의 세부 분야 목록으로. 고르지 않은 분야의 입력은 버린다. */
+export function specialtyInput(fields: string[], specialties: Record<string, string>): Specialty[] {
+  const out: Specialty[] = [];
+  for (const field of new Set(fields)) for (const raw of (specialties[field] ?? '').split(',')) {
+    const tag = raw.trim();
+    if (!tag) continue;
+    if (tag.length > 20) throw new Error(`세부 분야는 하나에 20자까지 입력할 수 있습니다: ${tag}`);
+    if (!out.some(s => s.field === field && s.tag === tag)) out.push({ field, tag });
+  }
+  if (out.length > MAX_SPECIALTIES) throw new Error(`세부 분야는 모두 ${MAX_SPECIALTIES}개까지 입력할 수 있습니다.`);
+  return out;
+}
 
 const text = (value: string, max: number, label: string) => {
   const v = value.trim();
@@ -113,8 +130,12 @@ const text = (value: string, max: number, label: string) => {
 /** 화면 입력 → PUT /api/me/instructor-profile 본문. 서버(InstructorProfiles.validate)와 같은 기준으로 먼저 막는다. */
 export function profileInput(f: ProfileForm, maxRegions = 30) {
   const intro = text(f.intro, 1000, '소개');
+  const jobTitle = text(f.jobTitle, 30, '직업·활동');
   if (!f.fields.length) throw new Error('강의 분야를 하나 이상 고르세요.');
-  const mainTopics = text(f.mainTopics, 300, '대표 강의 주제');
+  const specialties = specialtyInput(f.fields, f.specialties);
+  const mainTopics = text(f.mainTopics, 300, '대표 강의');
+  const lectureHistory = f.lectureHistory.trim() || null;
+  if (lectureHistory && lectureHistory.length > 500) throw new Error('출강 사례는 500자까지 입력할 수 있습니다.');
   const careerSummary = text(f.careerSummary, 1000, '경력 요약');
   if (!f.baseSido) throw new Error('활동 지역 시/도를 고르세요.');
   const regions = f.regions.filter(r => r.sido).map(r => ({ sido: r.sido, sigungu: r.sigungu.trim() || null }));
@@ -132,7 +153,7 @@ export function profileInput(f: ProfileForm, maxRegions = 30) {
   const contactEmail = text(f.contactEmail, 255, '연락처 이메일');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contactEmail)) throw new Error('연락처 이메일 형식을 확인하세요.');
   return { intro, fields: [...new Set(f.fields)], mainTopics, careerSummary, baseSido: f.baseSido, baseSigungu: f.baseSigungu.trim() || null,
-    regions, feeType: f.feeType, feeAmount, contactPhone, contactEmail };
+    regions, feeType: f.feeType, feeAmount, contactPhone, contactEmail, jobTitle, lectureHistory, specialties };
 }
 
 export function feeText(feeType: string, feeAmount: number | null) {

@@ -22,7 +22,7 @@ class BookingPolicyTest {
             assertThat(context).hasNotFailed();
             BookingPolicy policy = context.getBean(BookingPolicy.class);
             assertThat(policy.responseDeadline()).isEqualTo(Duration.ofHours(48));
-            assertThat(policy.maxPreferredSlots()).isEqualTo(3);
+            assertThat(policy.maxPreferredSlots()).isEqualTo(1);   // 결정 021 D: 3 → 1 (speaker-app 문의 양식처럼 하나)
             assertThat(policy.travelBuffer()).isEqualTo(Duration.ofMinutes(30));
             assertThat(policy.minLeadDays()).isEqualTo(3);
             assertThat(policy.visibleDays()).isEqualTo(90);

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import static kr.moimyeon.api.AccountController.userId;
@@ -32,14 +33,25 @@ class InstructorController {
 
     // ---------- 공개 ----------
 
-    /** 강사 찾기 (요구서 5-2). 예: /api/instructors?field=PRIVACY&sido=SEOUL&sigungu=중구&date=2030-01-07&start=10:00&end=12:00&after=0 */
+    /**
+     * 강사 찾기 (요구서 5-2, 결정 021 L). 예: /api/instructors?field=PRIVACY&sido=SEOUL&sigungu=중구&date=2030-01-07&start=10:00&end=12:00&after=0
+     * &q=리더십&jobs=기업교육 강사&jobs=스피치 코치&tags=피드백. jobs·tags 는 같은 이름을 되풀이해 여러 개를 준다(값 안의 쉼표로 나누지 않음).
+     */
     @GetMapping("/instructors")
     InstructorSearch.Page search(@RequestParam(required = false) String field, @RequestParam(required = false) String sido,
             @RequestParam(required = false) String sigungu,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) String start, @RequestParam(required = false) String end,
-            @RequestParam(required = false) Long after) {
-        return search.search(new InstructorSearch.Query(field, sido, sigungu, date, start, end, after));
+            @RequestParam(required = false) Long after, @RequestParam(required = false) String q,
+            @RequestParam MultiValueMap<String, String> all) {
+        return search.search(new InstructorSearch.Query(field, sido, sigungu, date, start, end, after, q,
+                all.getOrDefault("jobs", List.of()), all.getOrDefault("tags", List.of())));
+    }
+
+    /** 검색 화면의 직업·활동, 분야별 세부 분야 체크박스 목록 (결정 021 M). */
+    @GetMapping("/instructors/facets")
+    InstructorSearch.Facets facets() {
+        return search.facets();
     }
 
     @GetMapping("/instructors/options")

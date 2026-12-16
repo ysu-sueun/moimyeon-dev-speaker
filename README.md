@@ -1,10 +1,12 @@
 # 모이면 · 일정을 먼저 확인하는 강사 섭외 플랫폼
 
 기관·기업의 교육 담당자(섭외자)가 **강사의 비어 있는 시간을 먼저 보고** 섭외 요청을 보내는 서비스입니다.
+
+> 이 폴더(`moimyeon-dev-speaker`, 브랜치 `feature/speaker-design`)는 `moimyeon-dev-gangsa`의 기능·기술 스택에 `moimyeon-speaker-app`의 화면 디자인을 입힌 통합본입니다([결정 021](docs/decisions/021-speaker-app-디자인-통합.md)). 희망 일정은 하나만 받고, 강사 프로필에 직업·활동·세부 분야·출강 사례가 더해졌습니다.
 강사는 요일별 가능 시간과 외부 일정을 등록하고, 받은 요청을 수락하거나 거절합니다. 수락하면 강의가 확정되고, 같은 시간에 겹치는 다른 요청은 자동으로 마감됩니다.
 
 ```
-섭외자: 분야·지역·날짜로 강사 찾기 → 강사 달력에서 가능한 시간 고르기(최대 3개) → 섭외 요청
+섭외자: 키워드·분야·세부 분야·직업·지역·날짜로 강사 찾기 → 강사 대화상자의 달력에서 가능한 시간 하나 고르기 → 섭외 요청
 강사:   프로필·출강 지역 → 요일별 가능 시간 → 외부 일정 → 요청함에서 수락/거절
 수락:   확정 강의 1건 → 강사 달력에 기록 → 섭외자에게 강사 연락처 공개 → 겹치는 요청은 "자동 마감"
 기한:   48시간 안에 응답이 없으면 "만료" → 섭외자에게 "다른 강사 찾기" 안내
@@ -33,7 +35,7 @@ Docker Desktop만 있으면 됩니다.
 | mysql | 127.0.0.1:3307 | MySQL 8.4. **새 볼륨일 때만** `db/*.sql`을 순서대로 적용합니다 |
 | mock-pg | 127.0.0.1:9091 | 모의 결제 서버(지금 섭외 흐름에서는 쓰지 않음, 결정 008) |
 
-> **기존 DB 볼륨을 쓰는 경우**: MySQL 초기화 스크립트는 새 볼륨에서만 실행됩니다. 예전에 만든 볼륨(예: `-p moimyeon-mvp`)에는 `db/07_instructor_booking.sql`을 Workbench 등으로 한 번 실행해야 섭외 표가 생깁니다. `docker compose up`을 프로젝트 이름 없이 실행하면 폴더 이름으로 새 볼륨을 만듭니다.
+> **기존 DB 볼륨을 쓰는 경우**: MySQL 초기화 스크립트는 새 볼륨에서만 실행됩니다. 예전에 만든 볼륨(예: `-p moimyeon-mvp`)에는 `db/07_instructor_booking.sql`과 `db/08_speaker_profile.sql`을 Workbench 등으로 순서대로 한 번 실행해야 섭외 표가 생깁니다. `docker compose up`을 프로젝트 이름 없이 실행하면 폴더 이름으로 새 볼륨을 만듭니다.
 > 같은 포트(3307·9091·8080)를 쓰는 다른 모이면 폴더의 컨테이너가 켜져 있으면 먼저 멈춰 주세요.
 
 ## 데모 데이터
@@ -60,7 +62,7 @@ Java 21, Maven, Node.js 24가 필요합니다.
 2. 백엔드: `backend`에서 환경 변수 `MOIMYEON_DB_PASSWORD`에 `.env`의 `MYSQL_PASSWORD` 값을 넣고 `mvn spring-boot:run` (PowerShell: `$env:MOIMYEON_DB_PASSWORD = '값'`)
 3. 프런트: `frontend`에서 `npm install` → `npm run dev` → http://localhost:5173 (`/api`는 8080으로 넘어갑니다)
 
-섭외 정책 값(응답 기한 48시간, 희망 일정 최대 3개, 이동 여유 30분, 최소 3일 전 요청, 90일까지 공개, 만료 확인 30초 간격 등)은 `backend/src/main/resources/application.properties`의 `moimyeon.booking.*`에 있습니다.
+섭외 정책 값(응답 기한 48시간, 희망 일정 1개(결정 021), 이동 여유 30분, 최소 3일 전 요청, 90일까지 공개, 만료 확인 30초 간격 등)은 `backend/src/main/resources/application.properties`의 `moimyeon.booking.*`에 있습니다.
 
 ## 테스트
 

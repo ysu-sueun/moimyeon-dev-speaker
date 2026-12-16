@@ -23,6 +23,7 @@ services:
       - ./db/05_mock_pg.sql:/docker-entrypoint-initdb.d/05-mock-pg.sql:ro
       - ./db/06_decision_notes.sql:/docker-entrypoint-initdb.d/06-decision-notes.sql:ro
       - ./db/07_instructor_booking.sql:/docker-entrypoint-initdb.d/07-instructor-booking.sql:ro
+      - ./db/08_speaker_profile.sql:/docker-entrypoint-initdb.d/08-speaker-profile.sql:ro
 
   mock-pg:
     build: ./mock-pg

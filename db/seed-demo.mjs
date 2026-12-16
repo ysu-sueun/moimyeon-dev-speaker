@@ -33,33 +33,49 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 const rules = (days, ...ranges) => days.flatMap(weekday => ranges.map(([start, end]) => ({ weekday, start, end })));
 const all = sido => ({ sido, sigungu: '*' });
 const SIDO = ['SEOUL', 'BUSAN', 'DAEGU', 'INCHEON', 'GWANGJU', 'DAEJEON', 'ULSAN', 'SEJONG', 'GYEONGGI', 'GANGWON', 'CHUNGBUK', 'CHUNGNAM', 'JEONBUK', 'JEONNAM', 'GYEONGBUK', 'GYEONGNAM', 'JEJU'];
+// 결정 021: 이름·직업·소개·약력·대표 강의·출강 사례·세부 분야는 moimyeon-speaker-app 의 가상 강사 12명(public/lecturers.mjs)을 그대로 옮겼다.
+// speaker-app 분야는 가장 가까운 분야 코드로(리더십→LEADERSHIP, 디지털·AI→DIGITAL_IT, 소통→COMMUNICATION_CS, 문화·인문→HUMANITIES, 나머지는 결정 021 J의 새 코드),
+// 지역은 서울·경기·인천은 시/도 전체, "전국 협의"는 17개 시/도 전체로 옮겼다. 가능 시간·외부 일정은 8b 데모 값을 그대로 둔다.
+const NATIONWIDE = SIDO.map(all);
+const speaker = (key, name, job, fields, specialties, base, regions, fee, lecture, intro, career, history, schedule) =>
+  ({ key, name, job, fields, specialties, base, regions, fee, topics: lecture, intro, career, history, ...schedule });
 const INSTRUCTORS = [
-  { key: 'inst01', name: '김하늘', fields: ['HARASSMENT_PREVENTION', 'WORKPLACE_BULLYING'], base: ['SEOUL', '마포구'], regions: [all('SEOUL'), all('GYEONGGI')],
-    fee: ['PER_LECTURE', 500000], topics: '직장 내 성희롱 예방, 괴롭힘 예방', rules: rules(WEEKDAYS, ['09:00', '18:00']),
-    blocks: [['EXTERNAL_LECTURE', 2, '13:00', '16:00', '다른 기관 강의'], ['PERSONAL', 4, '09:00', '18:00', '개인 일정']] },
-  { key: 'inst02', name: '이도윤', fields: ['PRIVACY', 'DIGITAL_IT'], base: ['SEOUL', '영등포구'], regions: [all('SEOUL'), all('INCHEON')],
-    fee: ['HOURLY', 150000], topics: '개인정보 보호, 생성형 AI 업무 활용', rules: rules([2, 4], ['13:00', '21:00']), blocks: [['EXTERNAL_LECTURE', 8, '14:00', '17:00', '외부 강의']] },
-  { key: 'inst03', name: '박서연', fields: ['INDUSTRIAL_SAFETY'], base: ['ULSAN', '남구'], regions: [all('ULSAN'), all('BUSAN'), all('GYEONGNAM')],
-    fee: ['NEGOTIABLE', null], topics: '산업안전보건, 중대재해 예방', rules: rules([1, 3, 5], ['08:00', '17:00']), blocks: [['EXTERNAL_LECTURE', 0, '13:00', '15:00', '현장 점검']] },
-  { key: 'inst04', name: '최민재', fields: ['DISABILITY_AWARENESS'], base: ['DAEJEON', '서구'], regions: [all('DAEJEON'), all('SEJONG'), all('CHUNGNAM')],
-    fee: ['PER_LECTURE', 400000], topics: '직장 내 장애인 인식개선', rules: rules(WEEKDAYS, ['10:00', '16:00']), blocks: [] },
-  { key: 'inst05', name: '정유진', fields: ['LEADERSHIP', 'COMMUNICATION_CS'], base: ['SEOUL', '강남구'],
-    regions: [{ sido: 'SEOUL', sigungu: '강남구' }, { sido: 'SEOUL', sigungu: '서초구' }, { sido: 'GYEONGGI', sigungu: '성남시' }],
-    fee: ['HOURLY', 200000], topics: '중간관리자 리더십, 고객 응대', rules: rules([1, 2, 3, 4], ['09:00', '12:00'], ['14:00', '18:00']), blocks: [['PERSONAL', 1, '14:00', '18:00', '']] },
-  { key: 'inst06', name: '한지민', fields: ['COMMUNICATION_CS'], base: ['BUSAN', '해운대구'], regions: [all('BUSAN')],
-    fee: ['NEGOTIABLE', null], topics: '감정노동 관리, 고객 응대', rules: [...rules(WEEKDAYS, ['18:00', '21:00']), ...rules([6], ['10:00', '17:00'])], blocks: [] },
-  { key: 'inst07', name: '윤성호', fields: ['HUMANITIES'], base: ['GWANGJU', '동구'], regions: [all('GWANGJU'), all('JEONNAM')],
-    fee: ['PER_LECTURE', 300000], topics: '고전으로 읽는 일과 삶', rules: rules([3, 4, 5], ['10:00', '17:00']), blocks: [] },
-  { key: 'inst08', name: '서다온', fields: ['HARASSMENT_PREVENTION', 'DISABILITY_AWARENESS', 'PRIVACY', 'WORKPLACE_BULLYING'], base: ['GYEONGGI', '수원시'], regions: [all('GYEONGGI'), all('SEOUL')],
-    fee: ['PER_LECTURE', 350000], topics: '법정 의무교육 4종 한 번에', rules: rules(WEEKDAYS, ['09:00', '18:00']), blocks: [['EXTERNAL_LECTURE', 9, '09:00', '12:00', '정기 출강']] },
-  { key: 'inst09', name: '강태오', fields: ['DIGITAL_IT'], base: ['SEOUL', '성동구'], regions: [all('SEOUL'), all('GYEONGGI')],
-    fee: ['HOURLY', 180000], topics: '업무 자동화, 데이터 문해력', rules: rules([3, 4, 5], ['13:00', '18:00']), blocks: [] },
-  { key: 'inst10', name: '오하린', fields: ['INDUSTRIAL_SAFETY', 'HARASSMENT_PREVENTION'], base: ['DAEGU', '수성구'], regions: [all('DAEGU'), all('GYEONGBUK')],
-    fee: ['PER_LECTURE', 450000], topics: '건설·제조 현장 안전, 성희롱 예방', rules: rules(WEEKDAYS, ['08:00', '17:00']), blocks: [['PERSONAL', 3, '08:00', '12:00', '']] },
-  { key: 'inst11', name: '임준서', fields: ['LEADERSHIP'], base: ['SEJONG', null], regions: SIDO.map(all),
-    fee: ['PER_LECTURE', 600000], topics: '전국 출강 리더십 과정', rules: rules([1, 2, 3, 4, 5, 6], ['09:00', '18:00']), blocks: [] },
-  { key: 'inst12', name: '신예은', fields: ['PRIVACY'], base: ['JEJU', '제주시'], regions: [all('JEJU')],
-    fee: ['NEGOTIABLE', null], topics: '개인정보 보호 실무', rules: rules([1, 3], ['10:00', '15:00']), blocks: [] },
+  speaker('inst01', '서지안', '기업교육 강사', ['LEADERSHIP'], [['LEADERSHIP', '리더십'], ['LEADERSHIP', '피드백']], ['SEOUL', '마포구'], [all('SEOUL'), all('GYEONGGI')],
+    ['PER_LECTURE', 500000], '신임 팀장 피드백 실습', '팀장이 바로 활용할 수 있는 피드백과 1:1 면담을 실습합니다.', '조직개발 컨설팅 및 팀장 교육 9년', 'IT 기업 리더 온보딩 · 사내 멘토 교육',
+    { rules: rules(WEEKDAYS, ['09:00', '18:00']), blocks: [['EXTERNAL_LECTURE', 2, '13:00', '16:00', '다른 기관 강의'], ['PERSONAL', 4, '09:00', '18:00', '개인 일정']] }),
+  speaker('inst02', '김도현', 'IT 실무 전문가', ['DIGITAL_IT'], [['DIGITAL_IT', '생성형 AI'], ['DIGITAL_IT', '업무 자동화']], ['SEOUL', '영등포구'], [all('SEOUL'), all('INCHEON')],
+    ['HOURLY', 150000], '생성형 AI로 문서 업무 줄이기', '직무별 사례로 생성형 AI를 익히고 반복 업무에 적용합니다.', '업무 자동화 프로젝트 및 기업 교육 7년', '공공기관 AI 실무 교육 · 영업팀 자동화 워크숍',
+    { rules: rules([2, 4], ['13:00', '21:00']), blocks: [['EXTERNAL_LECTURE', 8, '14:00', '17:00', '외부 강의']] }),
+  speaker('inst03', '박은서', '진로교육 강사', ['CAREER_EDUCATION'], [['CAREER_EDUCATION', '진로 탐색'], ['CAREER_EDUCATION', '청소년 교육']], ['GYEONGGI', '고양시'], [all('GYEONGGI'), all('INCHEON')],
+    ['NEGOTIABLE', null], '나의 강점을 직업으로 연결하기', '학생이 관심사와 강점을 발견하고 구체적인 진로 계획을 세우도록 돕습니다.', '중·고교 진로 프로그램 기획 및 강의 8년', '중학교 진로의 날 · 고교 진학 캠프',
+    { rules: rules([1, 3, 5], ['08:00', '17:00']), blocks: [['EXTERNAL_LECTURE', 0, '13:00', '15:00', '학교 출강']] }),
+  speaker('inst04', '이민재', '스피치 코치', ['COMMUNICATION_CS'], [['COMMUNICATION_CS', '스피치'], ['COMMUNICATION_CS', '프레젠테이션']], ['SEOUL', '종로구'], NATIONWIDE,
+    ['PER_LECTURE', 400000], '설득력 있는 3분 발표 만들기', '발표 구조를 설계하고 청중에게 명확하게 전달하는 방법을 연습합니다.', '프레젠테이션 코칭 및 행사 진행 10년', '창업팀 발표 코칭 · 대학 발표 특강',
+    { rules: rules(WEEKDAYS, ['10:00', '16:00']), blocks: [] }),
+  speaker('inst05', '한소윤', '조직문화 컨설턴트', ['LEADERSHIP'], [['LEADERSHIP', '조직문화'], ['LEADERSHIP', '팀빌딩']], ['GYEONGGI', '성남시'], NATIONWIDE,
+    ['HOURLY', 200000], '팀의 일하는 방식 다시 설계하기', '팀이 협업 과정의 문제를 발견하고 실행할 변화를 합의하도록 진행합니다.', '조직문화 진단 및 워크숍 진행 11년', '제조사 협업 워크숍 · 스타트업 팀빌딩',
+    { rules: rules([1, 2, 3, 4], ['09:00', '12:00'], ['14:00', '18:00']), blocks: [['PERSONAL', 1, '14:00', '18:00', '']] }),
+  speaker('inst06', '정하람', '디지털 교육 강사', ['DIGITAL_IT'], [['DIGITAL_IT', '미디어 리터러시'], ['DIGITAL_IT', '정보 검증']], ['SEOUL', '서대문구'], [all('SEOUL'), all('GYEONGGI')],
+    ['NEGOTIABLE', null], '가짜 뉴스와 출처 검증', '학교와 공공기관을 대상으로 정보의 신뢰도를 점검하는 방법을 다룹니다.', '디지털 시민교육 교안 개발 및 강의 6년', '도서관 미디어 특강 · 교원 디지털 연수',
+    { rules: [...rules(WEEKDAYS, ['18:00', '21:00']), ...rules([6], ['10:00', '17:00'])], blocks: [] }),
+  speaker('inst07', '오유진', '재무 교육 강사', ['ECONOMY_FINANCE'], [['ECONOMY_FINANCE', '재무설계'], ['ECONOMY_FINANCE', '금융 기초']], ['SEOUL', '중구'], [all('SEOUL'), all('GYEONGGI')],
+    ['PER_LECTURE', 300000], '첫 월급부터 시작하는 재무설계', '월급 관리와 재무 목표 설정을 생활 속 사례로 설명합니다.', '직장인 대상 금융교육 8년', '신입사원 금융 특강 · 청년센터 교육',
+    { rules: rules([3, 4, 5], ['10:00', '17:00']), blocks: [] }),
+  speaker('inst08', '윤서현', '심리교육 강사', ['HEALTH_PSYCHOLOGY'], [['HEALTH_PSYCHOLOGY', '스트레스 관리'], ['HEALTH_PSYCHOLOGY', '정신건강']], ['SEOUL', '강남구'], NATIONWIDE,
+    ['PER_LECTURE', 350000], '업무 스트레스 신호 알아차리기', '일터에서 스트레스를 알아차리고 대응하는 방법을 다룹니다.', '상담 기반 스트레스 교육 9년', '공공기관 마음건강 교육 · 교직원 연수',
+    { rules: rules(WEEKDAYS, ['09:00', '18:00']), blocks: [['EXTERNAL_LECTURE', 9, '09:00', '12:00', '정기 출강']] }),
+  speaker('inst09', '최은재', '문화예술 강사', ['HUMANITIES'], [['HUMANITIES', '미술'], ['HUMANITIES', '역사']], ['GYEONGGI', '수원시'], [all('GYEONGGI'), all('INCHEON')],
+    ['HOURLY', 180000], '작품으로 읽는 도시의 역사', '미술 작품을 통해 오늘의 도시와 일상을 새롭게 읽습니다.', '전시 해설 및 문화교육 7년', '시립도서관 인문학 강좌 · 시민 예술학교',
+    { rules: rules([3, 4, 5], ['13:00', '18:00']), blocks: [] }),
+  speaker('inst10', '배지호', '마케팅 실무 전문가', ['MARKETING_BRANDING'], [['MARKETING_BRANDING', '마케팅'], ['MARKETING_BRANDING', '퍼스널브랜딩']], ['GYEONGGI', '화성시'], [all('GYEONGGI'), all('SEOUL')],
+    ['PER_LECTURE', 450000], '고객의 언어로 브랜드 소개하기', '작은 팀도 적용할 수 있는 브랜드 메시지 설계를 실습합니다.', '브랜드 전략 및 콘텐츠 마케팅 10년', '소상공인 브랜드 교육 · 대학 창업 특강',
+    { rules: rules(WEEKDAYS, ['08:00', '17:00']), blocks: [['PERSONAL', 3, '08:00', '12:00', '']] }),
+  speaker('inst11', '신혜림', '진로교육 강사', ['CAREER_EDUCATION'], [['CAREER_EDUCATION', '면접'], ['CAREER_EDUCATION', '취업 준비']], ['SEOUL', '관악구'], [all('SEOUL'), all('INCHEON')],
+    ['PER_LECTURE', 600000], '경험을 면접 답변으로 바꾸기', '채용 담당자의 관점에서 이력서와 면접 답변을 다듬습니다.', '채용 실무 및 경력 전환 코칭 8년', '대학 취업캠프 · 청년 이직 워크숍',
+    { rules: rules([1, 2, 3, 4, 5, 6], ['09:00', '18:00']), blocks: [] }),
+  speaker('inst12', '임태훈', 'IT 실무 전문가', ['DIGITAL_IT'], [['DIGITAL_IT', '데이터 분석'], ['DIGITAL_IT', '정보 검증']], ['SEOUL', '성동구'], NATIONWIDE,
+    ['NEGOTIABLE', null], '현업 데이터를 읽는 첫걸음', '현업에서 지표를 정의하고 데이터로 의사결정하는 방법을 설명합니다.', '데이터 분석 및 직무 교육 9년', '기업 데이터 리터러시 교육 · 공공 실무 연수',
+    { rules: rules([1, 3], ['10:00', '15:00']), blocks: [] }),
 ];
 const CLIENTS = [
   { key: 'org01', name: '울산 바다제조 인사팀' },
@@ -68,23 +84,33 @@ const CLIENTS = [
   { key: 'org04', name: '경기 새솔초등학교' },
   { key: 'org05', name: '대전 과학기업협회' },
 ];
-// 섭외 요청: [섭외자, 강사, 강의 장소 시/도, 시/군/구, 희망 일정들(MON 기준 날짜 차이, 시작, 종료), 이후 처리]
-// 같은 섭외자가 같은 강사에게 대기 요청을 두 건 둘 수는 없다(결정 005 D5).
+// 섭외 요청: [섭외자, 강사, 강의 장소 시/도, 시/군/구, 희망 일정(MON 기준 날짜 차이, 시작, 종료), 이후 처리]
+// 희망 일정은 하나씩(결정 021 D). 같은 섭외자가 같은 강사에게 대기 요청을 두 건 둘 수는 없다(결정 005 D5).
 const REQUESTS = [
-  ['org02', 'inst01', 'SEOUL', '마포구', [[0, '10:00', '12:00'], [1, '10:00', '12:00']], 'accept'],          // 확정 → 연락처 공개
-  ['org04', 'inst01', 'GYEONGGI', '수원시', [[0, '10:30', '12:30']], 'closed'],                              // 위 수락으로 자동 마감
-  ['org01', 'inst03', 'ULSAN', '남구', [[2, '09:00', '11:00'], [4, '14:00', '16:00']], null],                 // 응답 대기, 희망 일정 2개
-  ['org04', 'inst08', 'GYEONGGI', '수원시', [[3, '13:00', '15:00']], 'decline'],                             // 거절(주제 안 맞음)
-  ['org05', 'inst04', 'DAEJEON', '유성구', [[1, '10:00', '12:00']], 'cancel'],                               // 섭외자 취소
-  ['org02', 'inst02', 'SEOUL', '마포구', [[1, '14:00', '16:00'], [3, '18:00', '20:00'], [10, '13:00', '15:00']], null], // 응답 대기, 희망 일정 3개
-  ['org02', 'inst08', 'SEOUL', '마포구', [[7, '14:00', '16:00']], 'accept'],                                 // 확정
-  ['org03', 'inst06', 'BUSAN', '해운대구', [[5, '10:00', '13:00']], null],                                   // 토요일 강의 대기
-  ['org01', 'inst10', 'GYEONGBUK', '포항시', [[10, '13:00', '15:00']], 'accept'],                            // 확정
+  ['org02', 'inst01', 'SEOUL', '마포구', [[0, '10:00', '12:00']], 'accept'],          // 확정 → 연락처 공개
+  ['org04', 'inst01', 'GYEONGGI', '수원시', [[0, '10:30', '12:30']], 'closed'],       // 위 수락으로 자동 마감
+  ['org01', 'inst03', 'INCHEON', '남동구', [[2, '09:00', '11:00']], null],            // 응답 대기
+  ['org04', 'inst08', 'GYEONGGI', '수원시', [[3, '13:00', '15:00']], 'decline'],      // 거절(주제 안 맞음)
+  ['org05', 'inst04', 'DAEJEON', '유성구', [[1, '10:00', '12:00']], 'cancel'],        // 섭외자 취소
+  ['org02', 'inst02', 'SEOUL', '마포구', [[1, '14:00', '16:00']], null],              // 응답 대기
+  ['org02', 'inst08', 'SEOUL', '마포구', [[7, '14:00', '16:00']], 'accept'],          // 확정
+  ['org03', 'inst06', 'GYEONGGI', '성남시', [[5, '10:00', '13:00']], null],           // 토요일 강의 대기
+  ['org01', 'inst10', 'GYEONGGI', '화성시', [[10, '13:00', '15:00']], 'accept'],      // 확정
 ];
 const EXPECTED = { ACCEPTED: 3, CANCELLED_BY_CLIENT: 1, CLOSED_BY_CONFLICT: 1, DECLINED: 1, PENDING: 3 };
 
 // ---------- 나머지 강사(합계 1,000명 맞추기): 정해진 씨앗으로 만든 무작위 값이라 다시 만들어도 같다 ----------
-const FIELDS = ['HARASSMENT_PREVENTION', 'DISABILITY_AWARENESS', 'PRIVACY', 'INDUSTRIAL_SAFETY', 'WORKPLACE_BULLYING', 'LEADERSHIP', 'COMMUNICATION_CS', 'DIGITAL_IT', 'HUMANITIES'];
+// 분야별 세부 분야 후보와 직업·활동 후보(결정 021 H·L). speaker-app 의 값에 법정 의무교육 분야 값을 더했다.
+const SPECIALTIES = {
+  HARASSMENT_PREVENTION: ['성인지 감수성', '피해자 지원'], DISABILITY_AWARENESS: ['장애 이해', '통합 고용'], PRIVACY: ['개인정보 처리', '정보 보안'],
+  INDUSTRIAL_SAFETY: ['중대재해 예방', '현장 안전'], WORKPLACE_BULLYING: ['조직 갈등', '신고 절차'], LEADERSHIP: ['리더십', '피드백', '조직문화', '팀빌딩'],
+  COMMUNICATION_CS: ['스피치', '프레젠테이션', '고객 응대'], DIGITAL_IT: ['생성형 AI', '업무 자동화', '데이터 분석', '미디어 리터러시', '정보 검증'],
+  HUMANITIES: ['미술', '역사', '고전 읽기'], CAREER_EDUCATION: ['진로 탐색', '청소년 교육', '면접', '취업 준비'], ECONOMY_FINANCE: ['재무설계', '금융 기초'],
+  HEALTH_PSYCHOLOGY: ['스트레스 관리', '정신건강'], MARKETING_BRANDING: ['마케팅', '퍼스널브랜딩'],
+};
+const FIELDS = Object.keys(SPECIALTIES);
+const JOBS = ['기업교육 강사', 'IT 실무 전문가', '진로교육 강사', '스피치 코치', '조직문화 컨설턴트', '디지털 교육 강사', '재무 교육 강사', '심리교육 강사',
+  '문화예술 강사', '마케팅 실무 전문가', '법정의무교육 강사', '안전보건 강사'];
 const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황'];
 const GIVEN = ['민준', '서윤', '도현', '하은', '지호', '수아', '예준', '지유', '시우', '채원', '주원', '다인', '건우', '소율', '현서', '유나'];
 let seed = 20261216;
@@ -100,8 +126,11 @@ function bulkInstructor(i) {
     const from = (8 + rand(9)) * 60 + 30 * rand(2);
     return [rand(2) ? 'EXTERNAL_LECTURE' : 'PERSONAL', rand(60), hhmm(from), hhmm(Math.min(from + (1 + rand(4)) * 60, 23 * 60)), ''];
   });
-  return { key: `bulk${String(i).padStart(4, '0')}`, name: pick(SURNAMES) + pick(GIVEN), fields, base: [regions[0].sido, null], regions,
-    fee: rand(3) === 0 ? ['NEGOTIABLE', null] : ['PER_LECTURE', 200000 + 50000 * rand(8)], topics: '기관 맞춤 교육',
+  const specialties = [...new Map(fields.map(f => { const tag = pick(SPECIALTIES[f]); return [f + tag, [f, tag]]; })).values()];
+  const name = pick(SURNAMES) + pick(GIVEN);
+  return { key: `bulk${String(i).padStart(4, '0')}`, name, job: pick(JOBS), fields, specialties, base: [regions[0].sido, null], regions,
+    fee: rand(3) === 0 ? ['NEGOTIABLE', null] : ['PER_LECTURE', 200000 + 50000 * rand(8)], topics: `${specialties[0][1]} 기관 맞춤 교육`,
+    intro: `${name} 강사입니다. 기관 상황에 맞춰 사례 중심으로 진행합니다.`, career: '공공기관·기업 출강 경력 (데모 데이터)', history: null,
     rules: rules(days, [hhmm(start), hhmm(end)]), blocks };
 }
 
@@ -166,10 +195,10 @@ async function apply(db) {
         // 강사 프로필을 저장하면 서비스가 역할을 HOST 로 바꾼다(InstructorProfiles). 같은 결과를 바로 넣는다.
         const [r] = await db.execute('INSERT INTO users(email,password_hash,name,phone,role) VALUES (?,?,?,?,?)', [email(p.key), DEMO_HASH, p.name, phone(++n), 'HOST']);
         const id = r.insertId; ids.set(p.key, id);
-        await db.execute(`INSERT INTO instructor_profiles(user_id,intro,main_topics,career_summary,base_sido,base_sigungu,fee_type,fee_amount,contact_phone,contact_email)
-          VALUES (?,?,?,?,?,?,?,?,?,?)`, [id, `${p.name} 강사입니다. 기관 상황에 맞춰 사례 중심으로 진행합니다.`, p.topics,
-          '공공기관·기업 출강 경력 (데모 데이터)', p.base[0], p.base[1], p.fee[0], p.fee[1], phone(n), email(p.key)]);
+        await db.execute(`INSERT INTO instructor_profiles(user_id,intro,main_topics,career_summary,base_sido,base_sigungu,fee_type,fee_amount,contact_phone,contact_email,job_title,lecture_history)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, [id, p.intro, p.topics, p.career, p.base[0], p.base[1], p.fee[0], p.fee[1], phone(n), email(p.key), p.job, p.history]);
         await db.query('INSERT INTO instructor_fields(user_id,field_code) VALUES ?', [p.fields.map(f => [id, f])]);
+        if (p.specialties.length) await db.query('INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES ?', [p.specialties.map(([f, tag]) => [id, f, tag])]);
         await db.query('INSERT INTO instructor_regions(user_id,sido,sigungu) VALUES ?', [p.regions.map(r => [id, r.sido, r.sigungu])]);
         await db.query('INSERT INTO availability_rules(user_id,weekday,start_time,end_time) VALUES ?', [p.rules.map(r => [id, r.weekday, r.start, r.end])]);
         if (p.blocks.length) await db.query('INSERT INTO schedule_blocks(user_id,kind,starts_at,ends_at,memo) VALUES ?',
@@ -193,7 +222,7 @@ async function apply(db) {
   for (const [org, inst, sido, sigungu, slots, after] of REQUESTS) {
     const c = CLIENTS.find(x => x.key === org);
     const body = { instructorId: ids.get(inst), orgName: c.name, contactName: '교육 담당자', contactPhone: '010-2000-3000',
-      topic: INSTRUCTORS.find(x => x.key === inst).topics.split(',')[0] + ' 교육', requestNote: '데모 요청입니다.',
+      topic: INSTRUCTORS.find(x => x.key === inst).topics, requestNote: '데모 요청입니다.',
       audience: '전 직원', expectedHeadcount: 40, sido, sigungu, addressDetail: '본관 대강당', budget: 400000,
       slots: slots.map(([d, s, e]) => ({ startsAt: at(plus(MON, d), s), endsAt: at(plus(MON, d), e) })) };
     const r = await (await as(org)).call('POST', '/api/booking-requests', body);
@@ -223,6 +252,10 @@ async function measure(db) {
     ['날짜+시간대', { date: wed, start: '10:00', end: '12:00' }],
     ['분야+시/도+날짜+시간대', { field: 'LEADERSHIP', sido: 'GYEONGGI', date: wed, start: '14:00', end: '16:00' }],
     ['날짜+늦은 시간대(18:00~20:00)', { date: wed, start: '18:00', end: '20:00' }],
+    // 결정 021 L: 키워드(LIKE)·직업·세부 분야
+    ['키워드(리더십)', { q: '리더십' }],
+    ['키워드+날짜+시간대', { q: '데이터', date: wed, start: '10:00', end: '12:00' }],
+    ['직업+세부 분야', [['jobs', 'IT 실무 전문가'], ['jobs', '기업교육 강사'], ['tags', '생성형 AI']]],
   ];
   const s = new Session();
   console.log(`HTTP 검색 응답 시간: ${API}/api/instructors, 강사 프로필 ${n}명, 기준 날짜 ${wed}, 5회 예열 후 30회`);

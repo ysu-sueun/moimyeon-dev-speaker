@@ -2,31 +2,45 @@
 import { calendarDate } from './schedule.ts';
 import type { Window } from './instructor.ts';
 
-export const MAX_SLOTS = 3;
+/** 희망 일정 수. 결정 021 D: speaker-app 문의 양식처럼 하나만 보낸다(서버 moimyeon.booking.max-preferred-slots=1). */
+export const MAX_SLOTS = 1;
 export const STEP_MINUTES = 30;
+export const MAX_KEYWORD = 50;
 
 // ---------- 검색 조건 (주소창의 #/?field=…&date=… 에 그대로 담아 "다른 강사 찾기"와 새로고침에 쓴다) ----------
 
-export type SearchQuery = { field: string; sido: string; sigungu: string; date: string; start: string; end: string };
-export const EMPTY_QUERY: SearchQuery = { field: '', sido: '', sigungu: '', date: '', start: '', end: '' };
-const KEYS = Object.keys(EMPTY_QUERY) as (keyof SearchQuery)[];
+/** jobs·tags 는 여러 개(주소에서는 같은 이름을 반복). 결정 021 L. */
+export type SearchQuery = { q: string; field: string; sido: string; sigungu: string; date: string; start: string; end: string;
+  jobs: string[]; tags: string[] };
+export const EMPTY_QUERY: SearchQuery = { q: '', field: '', sido: '', sigungu: '', date: '', start: '', end: '', jobs: [], tags: [] };
+const TEXT_KEYS = ['q', 'field', 'sido', 'sigungu', 'date', 'start', 'end'] as const;
+const LIST_KEYS = ['jobs', 'tags'] as const;
 
 export function parseQuery(search: string): SearchQuery {
   const params = new URLSearchParams(search);
-  const q = { ...EMPTY_QUERY };
-  for (const key of KEYS) q[key] = (params.get(key) ?? '').trim();
+  const q: SearchQuery = { ...EMPTY_QUERY, jobs: [], tags: [] };
+  for (const key of TEXT_KEYS) q[key] = (params.get(key) ?? '').trim();
+  for (const key of LIST_KEYS) q[key] = [...new Set(params.getAll(key).map(v => v.trim()).filter(Boolean))];
   return q;
 }
 
-/** 빈 값은 빼고 정해진 순서로. 결과가 같으면 주소도 같다. */
+/** 빈 값은 빼고 정해진 순서로. 결과가 같으면 주소도 같다(목록은 정렬). */
 export function queryString(q: Partial<SearchQuery>) {
   const params = new URLSearchParams();
-  for (const key of KEYS) if (q[key]) params.set(key, q[key] as string);
+  for (const key of TEXT_KEYS) if (q[key]) params.set(key, q[key] as string);
+  for (const key of LIST_KEYS) for (const v of [...(q[key] ?? [])].sort()) params.append(key, v);
   return params.toString();
+}
+
+/** 목록 값 하나를 넣거나 뺀 새 조건. */
+export function toggle(q: SearchQuery, key: 'jobs' | 'tags', value: string, on: boolean): SearchQuery {
+  const rest = q[key].filter(v => v !== value);
+  return { ...q, [key]: on ? [...rest, value] : rest };
 }
 
 /** 서버(InstructorSearch.validate)와 같은 순서로 검사. 문제가 없으면 null. */
 export function checkQuery(q: SearchQuery): string | null {
+  if (q.q.length > MAX_KEYWORD) return `검색어는 ${MAX_KEYWORD}자까지 입력할 수 있습니다.`;
   if (q.sigungu && !q.sido) return '시/군/구를 고르려면 시/도를 먼저 고르세요.';
   if (Boolean(q.start) !== Boolean(q.end)) return '시작·종료 시각을 함께 고르세요.';
   if (q.start && !q.date) return '시간대를 고르려면 날짜를 먼저 고르세요.';
@@ -81,11 +95,11 @@ export function fitsWindows(windows: Window[], start: string, end: string) {
 
 export type Slot = { startsAt: string; endsAt: string };
 
-/** 순위대로 추가. 서버와 같은 규칙: 최대 3개, 서로 겹치면 안 됨(맞닿으면 허용). */
-export function addSlot(slots: Slot[], date: string, start: string, end: string): Slot[] {
+/** 순위대로 추가. 서버와 같은 규칙: 최대 max개(지금 화면은 1개, 결정 021), 서로 겹치면 안 됨(맞닿으면 허용). */
+export function addSlot(slots: Slot[], date: string, start: string, end: string, max = MAX_SLOTS): Slot[] {
   if (!date || !start || !end) throw new Error('날짜와 시작·종료 시각을 고르세요.');
   if (end <= start) throw new Error('종료 시각은 시작 시각보다 늦어야 합니다.');
-  if (slots.length >= MAX_SLOTS) throw new Error(`희망 일정은 ${MAX_SLOTS}개까지 고를 수 있습니다.`);
+  if (slots.length >= max) throw new Error(`희망 일정은 ${max}개까지 고를 수 있습니다.`);
   const next = { startsAt: `${date}T${start}`, endsAt: `${date}T${end}` };
   const clash = slots.findIndex(s => s.startsAt < next.endsAt && next.startsAt < s.endsAt);
   if (clash >= 0) throw new Error(`${clash + 1}순위 희망 일정과 겹칩니다.`);
@@ -134,7 +148,7 @@ export function requestInput(instructorId: number, f: RequestForm, slots: Slot[]
     budget = Number(f.budget);
     if (!Number.isInteger(budget) || budget < 0) throw new Error('예산은 0원 이상 정수로 입력하세요.');
   }
-  if (!slots.length) throw new Error('희망 일정을 하나 이상 고르세요.');
+  if (!slots.length) throw new Error('희망 일정(날짜와 시간)을 고르세요.');
   return { instructorId, orgName, contactName, contactPhone, topic, requestNote, audience, expectedHeadcount,
     sido: f.sido, sigungu, addressDetail, budget, slots };
 }

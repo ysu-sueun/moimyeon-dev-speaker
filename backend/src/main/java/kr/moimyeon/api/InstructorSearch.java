@@ -19,9 +19,11 @@ import static kr.moimyeon.api.InstructorProfiles.bad;
  *   <li>날짜가 사전 일수 전이거나 공개 기간 뒤면 결과는 비어 있다.</li>
  * </ul>
  * 공개 정보만 돌려준다(연락처 없음, 결정 009).
+ * 결정 021 L·M: 키워드(q)·직업·활동(jobs)·세부 분야(tags) 조건과 필터 목록(facets)을 더했다. 기존 조건과 AND.
  */
 @Service
 class InstructorSearch {
+    static final int MAX_KEYWORD = 50, MAX_JOBS = 10, MAX_TAGS = 20, FACET_JOBS = 15, FACET_TAGS = 8;
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
     private final JdbcClient jdbc;
     private final BookingPolicy policy;
@@ -37,10 +39,23 @@ class InstructorSearch {
         this.schedules = schedules;
     }
 
-    record Query(String field, String sido, String sigungu, LocalDate date, String start, String end, Long after) {}
+    record Query(String field, String sido, String sigungu, LocalDate date, String start, String end, Long after,
+                 /** 결정 021 L */ String q, List<String> jobs, List<String> tags) {
+        /** 결정 021 전 조건만 쓰는 호출. */
+        Query(String field, String sido, String sigungu, LocalDate date, String start, String end, Long after) {
+            this(field, sido, sigungu, date, start, end, after, null, List.of(), List.of());
+        }
+        Query withAfter(Long next) { return new Query(field, sido, sigungu, date, start, end, next, q, jobs, tags); }
+    }
     record Card(long userId, String name, List<InstructorProfiles.Field> fields, String mainTopics, String baseSido, String baseSidoName,
                 String baseSigungu, List<InstructorProfiles.RegionView> regions, String feeType, Integer feeAmount,
-                /** 날짜를 넣었을 때만: 그 날 고를 수 있는 시간 */ List<InstructorSchedules.Window> windows) {}
+                /** 날짜를 넣었을 때만: 그 날 고를 수 있는 시간 */ List<InstructorSchedules.Window> windows,
+                /** 결정 021: 직업·활동(없으면 null), 세부 분야 태그(분야 목록 순서→태그 순, 중복 없음) */ String jobTitle, List<String> specialties) {}
+    record JobCount(String name, long count) {}
+    record TagCount(String tag, long count) {}
+    record FieldTags(String code, String label, List<TagCount> tags) {}
+    /** 검색 화면 체크박스 목록 (결정 021 M). */
+    record Facets(List<JobCount> jobs, List<FieldTags> fields) {}
     record Page(List<Card> items, Long nextCursor, LocalDate date, Boolean dateBookable) {}
 
     Page search(Query q) {
@@ -105,6 +120,23 @@ class InstructorSearch {
             sql.append(" AND EXISTS (SELECT 1 FROM instructor_fields f WHERE f.user_id = p.user_id AND f.field_code = :field)");
             params.put("field", v.field);
         }
+        if (v.keyword != null) {
+            // 대소문자를 DB 정렬 규칙과 상관없이 같게 본다(H2 는 구분, MySQL ai_ci 는 구분 안 함). '%…%' 라 인덱스는 쓰지 못한다(결정 021 한계).
+            sql.append(" ").append("""
+                     AND (LOWER(p.main_topics) LIKE :kw ESCAPE '!' OR LOWER(p.intro) LIKE :kw ESCAPE '!'
+                          OR LOWER(p.career_summary) LIKE :kw ESCAPE '!' OR LOWER(p.job_title) LIKE :kw ESCAPE '!'
+                          OR EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id AND LOWER(u.name) LIKE :kw ESCAPE '!')
+                          OR EXISTS (SELECT 1 FROM instructor_specialties sk WHERE sk.user_id = p.user_id AND LOWER(sk.tag) LIKE :kw ESCAPE '!'))""");
+            params.put("kw", "%" + likeEscape(v.keyword.toLowerCase(Locale.ROOT)) + "%");
+        }
+        if (!v.jobs.isEmpty()) {
+            sql.append(" AND p.job_title IN (:jobs)");
+            params.put("jobs", v.jobs);
+        }
+        if (!v.tags.isEmpty()) {
+            sql.append(" AND EXISTS (SELECT 1 FROM instructor_specialties st WHERE st.user_id = p.user_id AND st.tag IN (:tags))");
+            params.put("tags", v.tags);
+        }
         if (v.sido != null) {
             // 시/군/구를 비우면 그 시/도의 어느 지역이든, 넣으면 그 시/군/구 또는 시/도 전체('*')로 출강하는 강사
             sql.append(" AND EXISTS (SELECT 1 FROM instructor_regions r WHERE r.user_id = p.user_id AND r.sido = :sido");
@@ -147,10 +179,14 @@ class InstructorSearch {
         jdbc.sql("SELECT user_id, sido, sigungu FROM instructor_regions WHERE user_id IN (:ids) ORDER BY user_id, sido, sigungu").param("ids", ids)
                 .query(rs -> { regions.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(
                         new InstructorProfiles.RegionView(rs.getString(2), catalog.sidoLabel(rs.getString(2)), rs.getString(3))); });
+        var specialties = new HashMap<Long, List<InstructorProfiles.SpecialtyInput>>();
+        jdbc.sql("SELECT user_id, field_code, tag FROM instructor_specialties WHERE user_id IN (:ids)").param("ids", ids)
+                .query(rs -> { specialties.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new InstructorProfiles.SpecialtyInput(rs.getString(2), rs.getString(3))); });
         Map<Long, InstructorSchedule> loaded = date == null ? Map.of() : schedules.loadMany(ids, date, date);
         var byId = new HashMap<Long, Card>();
         jdbc.sql("""
-                SELECT p.user_id, u.name, p.main_topics, p.base_sido, p.base_sigungu, p.fee_type, p.fee_amount
+                SELECT p.user_id, u.name, p.main_topics, p.base_sido, p.base_sigungu, p.fee_type, p.fee_amount, p.job_title
                 FROM instructor_profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id IN (:ids)""").param("ids", ids)
                 .query(rs -> {
                     long id = rs.getLong("user_id");
@@ -160,12 +196,38 @@ class InstructorSearch {
                             rs.getString("main_topics"), rs.getString("base_sido"), catalog.sidoLabel(rs.getString("base_sido")),
                             rs.getString("base_sigungu"), regions.getOrDefault(id, List.of()), rs.getString("fee_type"),
                             (Integer) rs.getObject("fee_amount", Integer.class),
-                            date == null ? null : loaded.get(id).bookableWindows(date).stream().map(InstructorSchedules::window).toList()));
+                            date == null ? null : loaded.get(id).bookableWindows(date).stream().map(InstructorSchedules::window).toList(),
+                            rs.getString("job_title"),
+                            InstructorProfiles.sortSpecialties(catalog, specialties.getOrDefault(id, List.of())).stream()
+                                    .map(InstructorProfiles.SpecialtyInput::tag).distinct().toList()));
                 });
         return ids.stream().map(byId::get).toList();
     }
 
-    private record Valid(String field, String sido, String sigungu, LocalDate date, LocalTime start, LocalTime end, long after) {}
+    /** 직업·활동과 세부 분야 목록과 강사 수 (결정 021 M). 정렬은 강사 수 많은 순 → 이름 순(DB 정렬 규칙과 상관없이 Java 에서). */
+    Facets facets() {
+        var jobs = jdbc.sql("SELECT job_title, COUNT(*) FROM instructor_profiles WHERE job_title IS NOT NULL GROUP BY job_title")
+                .query((rs, n) -> new JobCount(rs.getString(1), rs.getLong(2))).list().stream()
+                .sorted(Comparator.comparingLong(JobCount::count).reversed().thenComparing(JobCount::name))
+                .limit(FACET_JOBS).toList();
+        var byField = new HashMap<String, List<TagCount>>();
+        jdbc.sql("SELECT field_code, tag, COUNT(*) FROM instructor_specialties GROUP BY field_code, tag")
+                .query(rs -> { byField.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(new TagCount(rs.getString(2), rs.getLong(3))); });
+        var fields = catalog.fields().stream().filter(byField::containsKey)
+                .map(code -> new FieldTags(code, catalog.fieldLabel(code), byField.get(code).stream()
+                        .sorted(Comparator.comparingLong(TagCount::count).reversed().thenComparing(TagCount::tag))
+                        .limit(FACET_TAGS).toList()))
+                .toList();
+        return new Facets(jobs, fields);
+    }
+
+    /** LIKE 의 특수문자를 글자 그대로 찾게 한다. 이스케이프 문자는 '!'(H2·MySQL 공통, 백슬래시 설정과 무관). */
+    static String likeEscape(String value) {
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
+    private record Valid(String field, String sido, String sigungu, LocalDate date, LocalTime start, LocalTime end, long after,
+                         String keyword, List<String> jobs, List<String> tags) {}
 
     private Valid validate(Query q) {
         String field = blank(q.field()) ? null : q.field().strip();
@@ -182,7 +244,24 @@ class InstructorSearch {
         if (start != null && !end.isAfter(start)) throw bad("같은 날의 시작·종료 시각을 순서대로 입력하세요.");
         long after = q.after() == null ? 0 : q.after();
         if (after < 0) throw bad("페이지 위치를 확인하세요.");
-        return new Valid(field, sido, sigungu, q.date(), start, end, after);
+        String keyword = blank(q.q()) ? null : q.q().strip();
+        if (keyword != null && keyword.length() > MAX_KEYWORD) throw bad("검색어는 " + MAX_KEYWORD + "자까지 입력할 수 있습니다.");
+        var jobs = words(q.jobs(), MAX_JOBS, InstructorProfiles.MAX_JOB, "직업·활동");
+        var tags = words(q.tags(), MAX_TAGS, InstructorProfiles.MAX_TAG, "세부 분야");
+        return new Valid(field, sido, sigungu, q.date(), start, end, after, keyword, jobs, tags);
+    }
+
+    /** 빈 값은 빼고 앞뒤 공백을 지운 뒤 중복을 없앤다. 개수·길이를 넘으면 400. */
+    private static List<String> words(List<String> values, int maxCount, int maxLength, String label) {
+        var out = new LinkedHashSet<String>();
+        for (String value : values == null ? List.<String>of() : values) {
+            if (blank(value)) continue;
+            String v = value.strip();
+            if (v.length() > maxLength) throw bad(label + "는 " + maxLength + "자까지 입력할 수 있습니다.");
+            out.add(v);
+        }
+        if (out.size() > maxCount) throw bad(label + "는 " + maxCount + "개까지 고를 수 있습니다.");
+        return List.copyOf(out);
     }
 
     private static boolean blank(String s) { return s == null || s.isBlank(); }

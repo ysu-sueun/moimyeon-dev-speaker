@@ -116,8 +116,30 @@ class MySqlBookingSearchLoadIT {
             }
             c.commit();
         }
+        // 결정 021 L: 직업·활동과 분야마다 세부 분야 0~2개를 넣어 키워드·직업·세부 분야 검색도 잰다. 위 무작위 값과 섞이지 않게 따로 뽑는다.
+        var extra = new Random(21_2030);
+        var jobs = List.of("기업교육 강사", "IT 실무 전문가", "진로교육 강사", "스피치 코치", "조직문화 컨설턴트",
+                "디지털 교육 강사", "재무 교육 강사", "심리교육 강사", "문화예술 강사", "마케팅 실무 전문가");
+        var words = List.of("피드백", "코칭", "발표", "생성형 AI", "데이터 분석", "안전 문화", "면접", "재무설계", "스트레스 관리", "브랜딩");
+        try (Connection c = ds.getConnection()) {
+            c.setAutoCommit(false);
+            try (var j = c.prepareStatement("UPDATE instructor_profiles SET job_title = ? WHERE user_id = ?");
+                 var t = c.prepareStatement("INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES(?,?,?)")) {
+                for (long id : ids) {
+                    j.setString(1, jobs.get(extra.nextInt(jobs.size()))); j.setLong(2, id); j.addBatch();
+                    for (String code : fieldsOf.get(id)) {
+                        var picked = new TreeSet<String>();
+                        for (int k = 0, n = extra.nextInt(3); k < n; k++) picked.add(words.get(extra.nextInt(words.size())));
+                        for (String w : picked) { t.setLong(1, id); t.setString(2, code); t.setString(3, w); t.addBatch(); }
+                    }
+                }
+                j.executeBatch(); t.executeBatch();
+            }
+            c.commit();
+        }
         try (var c = ds.getConnection(); var s = c.createStatement()) {
-            for (String t : List.of("instructor_profiles", "instructor_fields", "instructor_regions", "availability_rules", "schedule_blocks", "bookings"))
+            for (String t : List.of("instructor_profiles", "instructor_fields", "instructor_regions", "availability_rules", "schedule_blocks", "bookings",
+                    "instructor_specialties"))
                 s.execute("ANALYZE TABLE " + t);
         }
         System.out.printf("[4b 부하] 강사 %d명, 요일 규칙 %d행, 외부·개인 일정 %d행, 확정 강의 %d행 넣음 (%d ms)%n",
@@ -176,6 +198,12 @@ class MySqlBookingSearchLoadIT {
         cases.put("날짜+시간대", new InstructorSearch.Query(null, null, null, date, "10:00", "12:00", null));
         cases.put("분야+시/도+날짜+시간대", new InstructorSearch.Query("LEADERSHIP", "SEOUL", null, date, "10:00", "12:00", null));
         cases.put("날짜+시간대, 맞는 강사 적음(21:00~23:00)", new InstructorSearch.Query(null, null, null, date, "21:00", "23:00", null));
+        // 결정 021 L: 키워드는 LIKE '%…%' 라 인덱스를 쓰지 못한다. 1,000명에서 얼마나 걸리는지 본다.
+        cases.put("키워드(세부 분야 '생성형')", new InstructorSearch.Query(null, null, null, null, null, null, null, "생성형", List.of(), List.of()));
+        cases.put("키워드, 맞는 강사 없음", new InstructorSearch.Query(null, null, null, null, null, null, null, "없는단어", List.of(), List.of()));
+        cases.put("직업 2개+세부 분야", new InstructorSearch.Query(null, null, null, null, null, null, null, null,
+                List.of("스피치 코치", "기업교육 강사"), List.of("피드백", "발표")));
+        cases.put("키워드+날짜+시간대", new InstructorSearch.Query(null, null, null, date, "10:00", "12:00", null, "코칭", List.of(), List.of()));
         for (var e : cases.entrySet()) {
             for (int i = 0; i < 5; i++) search.search(e.getValue());
             long[] t = new long[30];
@@ -186,7 +214,7 @@ class MySqlBookingSearchLoadIT {
                 t[i] = System.nanoTime() - s;
             }
             Arrays.sort(t);
-            System.out.printf("[4b 부하] %-28s 첫 페이지 %2d명 · 중앙값 %.1f ms · 최대 %.1f ms (30회)%n",
+            System.out.printf("[4b 부하] %-30s 첫 페이지 %2d명 · 중앙값 %.1f ms · 최대 %.1f ms (30회)%n",
                     e.getKey(), found, t[15] / 1e6, t[29] / 1e6);
         }
     }

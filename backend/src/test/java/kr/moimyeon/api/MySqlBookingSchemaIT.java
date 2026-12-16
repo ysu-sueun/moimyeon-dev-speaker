@@ -24,7 +24,7 @@ class MySqlBookingSchemaIT {
             .withDatabaseName("moimyeon_it").withUsername("it_user").withPassword("temporary_test_only");
     /** compose.yaml 의 초기화 순서와 같다(03 은 기존 DB 보정용이라 새 DB 에서는 쓰지 않음). */
     static final List<String> MIGRATIONS = List.of("moimyeon_mysql84.sql", "02_ranked_mvp.sql", "04_consent_flow.sql",
-            "05_mock_pg.sql", "06_decision_notes.sql", "07_instructor_booking.sql");
+            "05_mock_pg.sql", "06_decision_notes.sql", "07_instructor_booking.sql", "08_speaker_profile.sql");
     static final int DUPLICATE_KEY = 1062, FOREIGN_KEY = 1452, CHECK_VIOLATED = 3819;
     static final LocalDateTime T = LocalDateTime.of(2030, 3, 5, 10, 0);
 
@@ -98,7 +98,8 @@ class MySqlBookingSchemaIT {
     @Test void migrationsApplyInComposeOrderAndCreateBookingTables() throws Exception {
         var tables = jdbc.sql("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()").query(String.class).set();
         assertTrue(tables.containsAll(Set.of("instructor_profiles", "instructor_fields", "instructor_regions", "availability_rules",
-                "schedule_blocks", "booking_requests", "booking_request_slots", "bookings", "booking_status_history")), tables.toString());
+                "schedule_blocks", "booking_requests", "booking_request_slots", "bookings", "booking_status_history",
+                "instructor_specialties")), tables.toString());
         assertTrue(tables.containsAll(Set.of("users", "courses", "ranked_offers", "gateway_checkouts")), "기존 테이블은 그대로 남는다(결정 011 D14)");
         String compose = Files.readString(Path.of("..", "compose.yaml"));
         int previous = -1;
@@ -187,5 +188,21 @@ class MySqlBookingSchemaIT {
                 .param("t", T).update()), "사람이 처리했으면 처리자 id 가 있어야 함");
         jdbc.sql("INSERT INTO booking_status_history(entity_type,entity_id,to_status,actor_type,occurred_at) VALUES('REQUEST',1,'EXPIRED','SYSTEM',:t)")
                 .param("t", T).update();
+    }
+
+    /** db/08 (결정 021 G·H): 기존 강사 행은 새 열이 NULL 로 남고, 세부 분야는 프로필이 있어야·같은 태그는 한 번만. */
+    @Test void speakerProfileColumnsAndSpecialties() {
+        var row = jdbc.sql("SELECT job_title, lecture_history FROM instructor_profiles WHERE user_id=1").query().singleRow();
+        assertNull(row.get("job_title"), "08 전 행은 직업·활동이 비어 있음");
+        assertNull(row.get("lecture_history"));
+        jdbc.sql("UPDATE instructor_profiles SET job_title='기업교육 강사', lecture_history='공공기관 특강' WHERE user_id=1").update();
+        jdbc.sql("INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES(1,'LEADERSHIP','피드백')").update();
+        assertEquals(DUPLICATE_KEY, mysqlError(() -> jdbc.sql("INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES(1,'LEADERSHIP','피드백')").update()));
+        jdbc.sql("INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES(1,'COMMUNICATION_CS','피드백')").update();   // 다른 분야면 같은 태그 가능
+        assertEquals(FOREIGN_KEY, mysqlError(() -> jdbc.sql("INSERT INTO instructor_specialties(user_id,field_code,tag) VALUES(3,'LEADERSHIP','코칭')").update()),
+                "프로필 없는 사용자는 세부 분야 등록 불가");
+        var indexes = jdbc.sql("SELECT DISTINCT index_name FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=:t")
+                .param("t", "instructor_specialties").query(String.class).set();
+        assertTrue(indexes.contains("idx_specialty_tag"), indexes.toString());
     }
 }

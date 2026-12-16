@@ -1,4 +1,4 @@
--- H2(MODE=MySQL)용 섭외 테이블. db/07_instructor_booking.sql 을 H2 문법으로 옮긴 것이다.
+-- H2(MODE=MySQL)용 섭외 테이블. db/07_instructor_booking.sql·08_speaker_profile.sql 을 H2 문법으로 옮긴 것이다.
 -- 같은 시나리오를 MySqlBookingInstructorIT 가 실제 db/01~07 로 다시 돌려 이 파일이 실제 DDL 과 어긋나는지 잡는다.
 DROP ALL OBJECTS;
 CREATE TABLE users(
@@ -6,13 +6,17 @@ CREATE TABLE users(
  name VARCHAR(50) NOT NULL, phone VARCHAR(20), role VARCHAR(20) NOT NULL DEFAULT 'USER', host_bio VARCHAR(500));
 CREATE TABLE instructor_profiles(
  user_id BIGINT NOT NULL PRIMARY KEY, intro VARCHAR(1000) NOT NULL, main_topics VARCHAR(300) NOT NULL,
- career_summary VARCHAR(1000) NOT NULL, base_sido VARCHAR(20) NOT NULL, base_sigungu VARCHAR(30),
+ career_summary VARCHAR(1000) NOT NULL, job_title VARCHAR(30), lecture_history VARCHAR(500),
+ base_sido VARCHAR(20) NOT NULL, base_sigungu VARCHAR(30),
  fee_type VARCHAR(20) NOT NULL, fee_amount INT, CONSTRAINT ck_fee_type CHECK (fee_type IN ('HOURLY','PER_LECTURE','NEGOTIABLE')),
  contact_phone VARCHAR(20) NOT NULL, contact_email VARCHAR(255) NOT NULL,
  CONSTRAINT ck_fee CHECK ((fee_type = 'NEGOTIABLE' AND fee_amount IS NULL) OR (fee_type <> 'NEGOTIABLE' AND fee_amount IS NOT NULL AND fee_amount >= 0)),
  FOREIGN KEY (user_id) REFERENCES users(id));
 CREATE TABLE instructor_fields(user_id BIGINT NOT NULL, field_code VARCHAR(30) NOT NULL, PRIMARY KEY(user_id, field_code),
  FOREIGN KEY (user_id) REFERENCES instructor_profiles(user_id));
+-- db/08 (결정 021 H)
+CREATE TABLE instructor_specialties(user_id BIGINT NOT NULL, field_code VARCHAR(30) NOT NULL, tag VARCHAR(20) NOT NULL,
+ PRIMARY KEY(user_id, field_code, tag), FOREIGN KEY (user_id) REFERENCES instructor_profiles(user_id));
 CREATE TABLE instructor_regions(user_id BIGINT NOT NULL, sido VARCHAR(20) NOT NULL, sigungu VARCHAR(30) NOT NULL DEFAULT '*',
  PRIMARY KEY(user_id, sido, sigungu), FOREIGN KEY (user_id) REFERENCES instructor_profiles(user_id));
 CREATE TABLE availability_rules(id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL,

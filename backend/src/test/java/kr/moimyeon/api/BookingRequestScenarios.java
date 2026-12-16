@@ -65,6 +65,21 @@ abstract class BookingRequestScenarios extends InstructorSearchScenarios {
         assertEquals(List.of("REQUEST:null→PENDING:null:CLIENT#3", "SLOT:null→OPEN:null:CLIENT#3", "SLOT:null→OPEN:null:CLIENT#3"), history());
     }
 
+    /** 결정 021 D·E: 설정값이 1이면 희망 일정 2개는 400이고 아무것도 쓰지 않는다. 1개는 그대로 된다. */
+    @Test void onePreferredSlotPolicyRejectsASecondSlot() {
+        meTeachesMondayAndTuesday();
+        var one = new BookingPolicy(Duration.ofHours(48), 1, Duration.ofMinutes(30), 3, 90, Duration.ofHours(1), 20);
+        var r = new BookingRequests(jdbc, one, clock, CATALOG, profiles, schedules, transactions);
+        var e = assertThrows(ResponseStatusException.class, () -> r.create(CLIENT, req(ME, slot(MON, "10:00", "12:00"), slot(TUE, "14:00", "16:00"))));
+        assertEquals(400, e.getStatusCode().value());
+        assertEquals("희망 일정은 1개까지 고를 수 있습니다.", e.getReason());
+        assertEquals(List.of(0L, 0L, 0L), List.of(countRequests(), countSlots(), countHistory()), "400 이면 아무것도 쓰지 않음");
+        var d = r.create(CLIENT, req(ME, slot(MON, "10:00", "12:00")));
+        assertEquals(List.of(1), d.slots().stream().map(BookingRequests.SlotView::rank).toList());
+        assertEquals(MON.atTime(10, 0).isBefore(TODAY.atTime(9, 0).plusHours(48)) ? MON.atTime(10, 0) : TODAY.atTime(9, 0).plusHours(48),
+                d.responseDueAt(), "기한 규칙은 그대로: min(요청 + 48시간, 희망 일정 시작)");
+    }
+
     @Test void deadlineNeverPassesTheEarliestSlot() {
         meTeachesMondayAndTuesday();
         var longWait = new BookingPolicy(Duration.ofDays(30), 3, Duration.ofMinutes(30), 3, 90, Duration.ofHours(1), 20);

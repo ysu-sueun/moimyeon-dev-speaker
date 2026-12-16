@@ -17,7 +17,7 @@ export async function account(t, key, label, { host = false, name } = {}) {
     // 4단계: 강사 등록 = 강사 프로필 저장 (PUT /api/me/instructor-profile)
     const profile = await t.http(actor, 'PUT', '/me/instructor-profile', { intro: `${label} 소개 (E2E)`, fields: ['LEADERSHIP'],
       mainTopics: 'E2E 강의', careerSummary: 'E2E 경력', baseSido: 'SEOUL', baseSigungu: '중구', regions: [{ sido: 'SEOUL' }],
-      feeType: 'NEGOTIABLE', feeAmount: null, contactPhone: phone(), contactEmail: email });
+      feeType: 'NEGOTIABLE', feeAmount: null, contactPhone: phone(), contactEmail: email, jobTitle: 'E2E 강사' });   // 결정 021 G: 직업·활동 필수
     if (profile.status !== 200) throw new Error(`${label} 강사 등록 실패 HTTP ${profile.status} ${JSON.stringify(profile.body)}`);
   }
   actor.email = email;
@@ -34,7 +34,7 @@ export async function bookingInstructor(t, key, label, { fields = ['PRIVACY'], s
   const contactPhone = phone();
   const profile = await t.http(actor, 'PUT', '/me/instructor-profile', { intro: `${label} 소개 (E2E)`, fields, mainTopics: `${label} 강의 주제`,
     careerSummary: 'E2E 경력', baseSido: sido, baseSigungu: sigungu, regions: [{ sido, sigungu }], feeType: 'NEGOTIABLE', feeAmount: null,
-    contactPhone, contactEmail: actor.email });
+    contactPhone, contactEmail: actor.email, jobTitle: 'E2E 강사' });
   if (profile.status !== 200) throw new Error(`${label} 강사 등록 실패 HTTP ${profile.status} ${JSON.stringify(profile.body)}`);
   const saved = await t.http(actor, 'PUT', '/me/availability', { rules });
   if (saved.status !== 200) throw new Error(`${label} 가능 시간 저장 실패 HTTP ${saved.status} ${JSON.stringify(saved.body)}`);

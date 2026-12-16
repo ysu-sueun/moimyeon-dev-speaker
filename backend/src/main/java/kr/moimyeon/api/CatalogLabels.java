@@ -9,16 +9,21 @@ import java.util.Map;
 final class CatalogLabels {
     private CatalogLabels() {}
 
-    static final Map<String, String> FIELDS = Map.of(
-            "HARASSMENT_PREVENTION", "성희롱 예방",
-            "DISABILITY_AWARENESS", "장애인 인식개선",
-            "PRIVACY", "개인정보 보호",
-            "INDUSTRIAL_SAFETY", "산업안전",
-            "WORKPLACE_BULLYING", "직장 내 괴롭힘 예방",
-            "LEADERSHIP", "리더십",
-            "COMMUNICATION_CS", "소통·CS",
-            "DIGITAL_IT", "디지털·IT",
-            "HUMANITIES", "인문·교양");
+    // 뒤의 4개는 speaker-app 분야(결정 021 J). 리더십·소통·디지털·인문은 기존 코드를 쓴다.
+    static final Map<String, String> FIELDS = Map.ofEntries(
+            Map.entry("HARASSMENT_PREVENTION", "성희롱 예방"),
+            Map.entry("DISABILITY_AWARENESS", "장애인 인식개선"),
+            Map.entry("PRIVACY", "개인정보 보호"),
+            Map.entry("INDUSTRIAL_SAFETY", "산업안전"),
+            Map.entry("WORKPLACE_BULLYING", "직장 내 괴롭힘 예방"),
+            Map.entry("LEADERSHIP", "리더십"),
+            Map.entry("COMMUNICATION_CS", "소통·CS"),
+            Map.entry("DIGITAL_IT", "디지털·IT"),
+            Map.entry("HUMANITIES", "인문·교양"),
+            Map.entry("CAREER_EDUCATION", "진로·교육"),
+            Map.entry("ECONOMY_FINANCE", "경제·금융"),
+            Map.entry("HEALTH_PSYCHOLOGY", "건강·심리"),
+            Map.entry("MARKETING_BRANDING", "마케팅·브랜딩"));
 
     static final Map<String, String> SIDO = Map.ofEntries(
             Map.entry("SEOUL", "서울특별시"), Map.entry("BUSAN", "부산광역시"), Map.entry("DAEGU", "대구광역시"),

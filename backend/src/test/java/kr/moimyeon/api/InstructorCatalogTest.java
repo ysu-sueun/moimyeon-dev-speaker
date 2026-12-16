@@ -20,7 +20,9 @@ class InstructorCatalogTest {
             assertThat(context).hasNotFailed();
             var catalog = context.getBean(InstructorCatalog.class);
             assertThat(catalog.fieldItems()).extracting(InstructorCatalog.Item::label).containsExactly("성희롱 예방", "장애인 인식개선",
-                    "개인정보 보호", "산업안전", "직장 내 괴롭힘 예방", "리더십", "소통·CS", "디지털·IT", "인문·교양");
+                    "개인정보 보호", "산업안전", "직장 내 괴롭힘 예방", "리더십", "소통·CS", "디지털·IT", "인문·교양",
+                    // 결정 021 J: speaker-app 분야 4개를 뒤에 더함
+                    "진로·교육", "경제·금융", "건강·심리", "마케팅·브랜딩");
             assertThat(catalog.sidoItems()).hasSize(17).extracting(InstructorCatalog.Item::label)
                     .contains("서울특별시", "세종특별자치시", "강원특별자치도", "전북특별자치도", "제주특별자치도");
             assertThat(catalog.maxRegions()).isEqualTo(30);

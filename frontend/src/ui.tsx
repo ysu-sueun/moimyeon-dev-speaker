@@ -6,8 +6,9 @@ import type { Conflict } from './api.ts';
 import { span } from './instructor.ts';
 
 // refresh 값이 바뀌면 화면을 유지한 채 다시 조회합니다. 재조회 실패 시 기존 데이터를 그대로 둡니다.
-export function Resource<T>({ path, refresh = 0, children }: {
-  path: string; refresh?: number; children: (data: T) => ReactNode;
+// fallback: 불러오는 중·오류 문구를 감쌀 틀(대화상자 머리말 등). 없으면 문구만 그린다.
+export function Resource<T>({ path, refresh = 0, children, fallback = node => node }: {
+  path: string; refresh?: number; children: (data: T) => ReactNode; fallback?: (node: ReactNode) => ReactNode;
 }) {
   const [result, setResult] = useState<{ data: T; path: string } | { error: string }>();
   useEffect(() => {
@@ -20,8 +21,8 @@ export function Resource<T>({ path, refresh = 0, children }: {
     );
     return () => { active = false; };
   }, [path, refresh]);
-  if (!result) return <p role="status">불러오는 중…</p>;
-  if ('error' in result) return <p role="alert">{result.error}</p>;
+  if (!result) return fallback(<p role="status">불러오는 중…</p>);
+  if ('error' in result) return fallback(<p role="alert" className="problem">{result.error}</p>);
   return children(result.data);
 }
 
@@ -60,7 +61,7 @@ export function Form({ children, action, label, className }: {
 
   return <form onSubmit={submit} className={className}>{children}
     <Problem error={error} />
-    <button disabled={busy}>{busy ? '처리 중…' : label}</button>
+    <button className="primary" disabled={busy}>{busy ? '처리 중…' : label}</button>
   </form>;
 }
 
