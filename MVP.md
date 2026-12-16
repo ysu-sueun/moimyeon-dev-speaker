@@ -72,4 +72,4 @@
 
 ## 데이터 (`db/schema.sql`)
 
-`users`, `instructor_profiles`, `instructor_fields`, `instructor_specialties`, `instructor_regions`, `availability_rules`, `schedule_blocks`, `booking_requests`, `booking_request_slots`, `bookings`, `booking_status_history` 11개뿐입니다. 이전 모집형 표(`courses`, `ranked_*` 등)와 모의 결제는 결정 022에서 뺐고, 옛 SQL은 `docs/보관/db`에 있습니다.
+`users`, `instructor_profiles`, `instructor_fields`, `instructor_specialties`, `instructor_regions`, `availability_rules`, `schedule_blocks`, `booking_requests`, `booking_request_slots`, `bookings`, `booking_status_history` 11개뿐입니다. 이전 모집형 표(`courses`, `ranked_*` 등)와 모의 결제는 결정 022에서 뺐습니다.

@@ -1,7 +1,7 @@
 -- 모이면 · 강사 섭외 | MySQL 8.4 / InnoDB / utf8mb4_0900_ai_ci / Asia/Seoul
 -- 새 DB에서 한 번 실행하는 전체 스키마입니다. 표 11개, 모두 이 서비스가 씁니다.
 -- 결정 022: 예전 모집형 서비스 표와 안 쓰는 열을 빼고 01~08 마이그레이션을 이 파일 하나로 합쳤습니다.
---           옛 파일은 docs/보관/db/ 에 있습니다. 결정 기록: docs/decisions/
+--           옛 파일은 지웠고 git 기록(커밋 cc0f059 이전)에 남아 있습니다. 결정 기록: docs/decisions/
 SET NAMES utf8mb4;
 SET time_zone = '+09:00';
 

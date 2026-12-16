@@ -61,14 +61,6 @@
   </build>
   <profiles>
     <profile>
-      <id>pg-it</id>
-      <build><plugins><plugin>
-        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.6</version>
-        <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
-        <configuration><includes><include>**/MockGatewayHttpIT.java</include></includes></configuration>
-      </plugin></plugins></build>
-    </profile>
-    <profile>
       <id>booking-mysql-it</id>
       <build><plugins><plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.6</version>
